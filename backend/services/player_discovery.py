@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 import models_multivideo
 from services.discover_visibility import is_rising_7d
+from services.access import contact_statuses_for
 from services.player_helpers import multivideo_to_public_dict
 
 
@@ -37,9 +38,6 @@ def query_discoverable_players(
         q = q.filter(models_multivideo.PlayerMultiVideo.overall_rating >= min_ovr)
     if max_ovr is not None:
         q = q.filter(models_multivideo.PlayerMultiVideo.overall_rating <= max_ovr)
-    if city and city.strip():
-        needle = f"%{city.strip()}%"
-        q = q.filter(models_multivideo.PlayerMultiVideo.city.ilike(needle))
     if rising_7d:
         since = datetime.now(timezone.utc) - timedelta(days=7)
         q = q.filter(
@@ -51,14 +49,28 @@ def query_discoverable_players(
                 > models_multivideo.PlayerMultiVideo.previous_overall_rating,
             )
         )
-    return q.all()
+    players = q.all()
+    if city and city.strip():
+        # SQL ILIKE Türkçe İ/ı harflerini doğru eşlemiyor ("izmir" ≠ "İzmir").
+        from services.engagement import tr_casefold
+
+        needle = tr_casefold(city)
+        players = [p for p in players if needle in tr_casefold(p.city or "")]
+    return players
 
 
-def discover_players_as_dicts(db: Session, **filters):
+def discover_players_as_dicts(db: Session, viewer=None, **filters):
     players = query_discoverable_players(db, **filters)
+    statuses = contact_statuses_for(db, viewer, [p.user_id for p in players])
     out = []
     for p in players:
-        d = multivideo_to_public_dict(p, db)
+        d = multivideo_to_public_dict(
+            p,
+            db,
+            current_user_id=viewer.id if viewer else None,
+            viewer=viewer,
+            contact_status=statuses.get(p.user_id),
+        )
         prev = p.previous_overall_rating
         cur = d.get("overall_rating") or p.overall_rating or 0
         d["rising_7d"] = is_rising_7d(p)

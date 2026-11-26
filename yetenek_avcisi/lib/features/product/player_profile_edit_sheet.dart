@@ -7,8 +7,8 @@ import 'package:yetenek_avcisi/core/utils/profile_formatters.dart';
 import 'package:yetenek_avcisi/app_services.dart';
 import 'package:yetenek_avcisi/features/product/product_screens.dart';
 
-const _card = Color(0xFF151C2B);
-const _green = Color(0xFF00FF87);
+const _card = Color(0xFF10161F);
+const _green = Color(0xFF00E88A);
 
 /// Oyuncu profil v2 düzenleme (PATCH /players/multivideo/{id}/profile).
 Future<PlayerListItem?> showPlayerProfileEditSheet(
@@ -18,7 +18,7 @@ Future<PlayerListItem?> showPlayerProfileEditSheet(
   return showModalBottomSheet<PlayerListItem>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: const Color(0xFF101828),
+    backgroundColor: const Color(0xFF10161F),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),

@@ -4,9 +4,11 @@ import json
 from dotenv import load_dotenv
 
 try:
-    import google.generativeai as genai
-except Exception:
+    from google import genai
+    from google.genai import types as genai_types
+except Exception:  # paket yoksa analiz devre dışı kalır
     genai = None
+    genai_types = None
 
 # ── API Key ───────────────────────────────────────────────────────────────────
 _env_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), '.env')
@@ -25,24 +27,52 @@ if not GEMINI_API_KEY:
     load_dotenv(_env_path)
     GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
 
-if genai and GEMINI_API_KEY:
-    genai.configure(api_key=GEMINI_API_KEY)
-    print(f"[VISION] Gemini hazır. Key: {GEMINI_API_KEY[:20]}...")
-else:
-    print('[VISION] ⚠️  Gemini API Key bulunamadı!')
+GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-2.5-flash')
 
-# ── Model ─────────────────────────────────────────────────────────────────────
+_GENERATION_CONFIG = {
+    'temperature': 0.4,
+    'top_p': 0.95,
+    'max_output_tokens': 8192,
+    'response_mime_type': 'application/json',
+}
+
+
+class _GeminiModel:
+    """google-genai istemcisi için ince sarmalayıcı.
+
+    Eski `GenerativeModel.generate_content(contents, request_options=...)`
+    çağrı biçimini korur; zaman aşımı saniye cinsinden verilir.
+    """
+
+    def __init__(self, client, model_name: str, config: dict):
+        self._client = client
+        self._model_name = model_name
+        self._config = dict(config)
+
+    def generate_content(self, contents, request_options: dict | None = None):
+        config = dict(self._config)
+        timeout_sec = (request_options or {}).get('timeout')
+        if timeout_sec:
+            # google-genai zaman aşımını milisaniye bekler.
+            config['http_options'] = genai_types.HttpOptions(timeout=int(timeout_sec * 1000))
+        return self._client.models.generate_content(
+            model=self._model_name,
+            contents=contents,
+            config=genai_types.GenerateContentConfig(**config),
+        )
+
+
+_client = None
 _model = None
 if genai and GEMINI_API_KEY:
-    _model = genai.GenerativeModel(
-        model_name='gemini-2.5-flash',
-        generation_config={
-            'temperature': 0.4,
-            'top_p': 0.95,
-            'max_output_tokens': 8192,
-            'response_mime_type': 'application/json',
-        },
-    )
+    try:
+        _client = genai.Client(api_key=GEMINI_API_KEY)
+        _model = _GeminiModel(_client, GEMINI_MODEL, _GENERATION_CONFIG)
+        print(f'[VISION] Gemini hazır ({GEMINI_MODEL}).')
+    except Exception as _exc:  # yanlış anahtar biçimi vb.
+        print(f'[VISION] ⚠️  Gemini istemcisi kurulamadı: {_exc}')
+else:
+    print('[VISION] ⚠️  Gemini API Key bulunamadı!')
 
 # ── Constants ─────────────────────────────────────────────────────────────────
 _INT_FIELDS = [
@@ -76,25 +106,55 @@ def _normalize_mismatch_message(raw: str) -> str:
     return f'{MISMATCH_REPORT_PREFIX}: {text}'
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
-def _upload_and_wait(path: str):
-    """Upload video to Gemini Files API and block until ACTIVE."""
+# Gemini Files API'nin videoyu işlemesi için beklenecek azami süre.
+_FILE_READY_TIMEOUT_SEC = float(os.getenv('GEMINI_FILE_TIMEOUT_SEC', '300'))
+_FILE_POLL_INTERVAL_SEC = 2.0
+
+
+def _upload_and_wait(path: str, timeout_sec: float | None = None):
+    """Upload video to Gemini Files API and block until ACTIVE (with a deadline)."""
     import shutil, uuid
     clean_path = f'/tmp/upload_{uuid.uuid4().hex}.mp4'
     shutil.copy2(path, clean_path)
     try:
-        file = genai.upload_file(clean_path, mime_type='video/mp4')
+        file = _client.files.upload(file=clean_path, config={'mime_type': 'video/mp4'})
     finally:
         try:
             os.remove(clean_path)
         except Exception:
             pass
+
+    limit = _FILE_READY_TIMEOUT_SEC if timeout_sec is None else timeout_sec
+    deadline = time.monotonic() + limit
     while True:
-        state = genai.get_file(file.name).state.name
+        state = _state_name(_client.files.get(name=file.name).state)
         if state == 'ACTIVE':
             return file
-        if state != 'PROCESSING':
+        if state not in ('PROCESSING', 'STATE_UNSPECIFIED'):
+            _delete_remote_file(file)
             raise RuntimeError(f'Dosya işlenemedi: {file.name} (state={state})')
-        time.sleep(2)
+        if time.monotonic() >= deadline:
+            _delete_remote_file(file)
+            raise TimeoutError(
+                f'Gemini dosyayı {int(limit)} sn içinde hazırlayamadı: {file.name}'
+            )
+        time.sleep(_FILE_POLL_INTERVAL_SEC)
+
+
+def _state_name(state) -> str:
+    if state is None:
+        return 'STATE_UNSPECIFIED'
+    return str(getattr(state, 'name', state)).split('.')[-1].upper()
+
+
+def _delete_remote_file(file) -> None:
+    if file is None or _client is None:
+        return
+    try:
+        _client.files.delete(name=file.name)
+    except Exception:
+        pass
+
 
 def validate_slot_video(video_path: str, position: str, skill_name: str) -> dict:
     """
@@ -147,7 +207,7 @@ Return ONLY JSON:
     finally:
         if uploaded:
             try:
-                genai.delete_file(uploaded.name)
+                _delete_remote_file(uploaded)
             except Exception:
                 pass
 
@@ -314,7 +374,7 @@ CRITICAL RULE: ALL TEXT VALUES IN THE JSON OUTPUT (reports, strengths, improveme
     finally:
         for vf in uploaded:
             try:
-                genai.delete_file(vf.name)
+                _delete_remote_file(vf)
             except Exception:
                 pass
 
@@ -426,7 +486,7 @@ Return ONLY JSON:
     finally:
         if uploaded:
             try:
-                genai.delete_file(uploaded.name)
+                _delete_remote_file(uploaded)
             except Exception:
                 pass
 
@@ -434,3 +494,205 @@ Return ONLY JSON:
 def analyze_player_video_advanced(video_path: str, position: str) -> dict:
     """Single-video wrapper — delegates to analyze_multiple_videos."""
     return analyze_multiple_videos([video_path], position)
+
+
+def analyze_highlight_video(video_path: str) -> dict:
+    """
+    Maç özeti / antrenman / skill drill videosundan ölçülebilir FIFA statları.
+    Yalnızca videoda doğrudan gözlemlenen alanlar puanlanır; tahmin yapılmaz.
+    """
+    if not _model or not video_path or not os.path.exists(video_path):
+        return dict(_ERROR_RESULT)
+
+    from position_skills_config import POSITIONS
+
+    positions_line = ", ".join(POSITIONS)
+    uploaded = None
+    try:
+        uploaded = _upload_and_wait(video_path)
+        prompt = f"""
+You are an elite football scout AI. Analyze this single uploaded clip (training drill, skill test, or match highlights).
+
+CRITICAL RULES — evidence-based scoring only:
+1. Classify footage_type: "skill_drill" | "match_highlights" | "training_mixed"
+2. Identify primary_focus in Turkish (e.g. "şut antrenmanı", "pas çalışması", "maç özeti").
+3. Score ONLY stats you directly observe in the video. Put them in measured_stats.
+4. Do NOT score pace, passing, dribbling, defending, or strength if the clip shows only shooting/finishing.
+   Example: shooting-only drill → measured_stats may contain ONLY "finishing" (optionally "strength" if shot power is clearly visible).
+5. Never copy the same observation text to every stat. Do not invent match actions not shown.
+6. overall_rating = average of measured_stats only (not guessed stats).
+7. If footage is not football, set overall_rating to 10 and measured_stats empty.
+
+Allowed position labels (EXACTLY one for recommended_position):
+{positions_line}
+
+Return JSON only:
+{{
+  "footage_type": "skill_drill" | "match_highlights" | "training_mixed",
+  "primary_focus": "<short Turkish label>",
+  "recommended_position": "<one label from list>",
+  "position_confidence": <int 0-100, lower if drill-only>,
+  "position_rationale": "<2-3 Turkish sentences; mention limited footage if drill>",
+  "overall_rating": <int 1-100, from measured_stats average only>,
+  "measured_stats": {{
+    "finishing": <int> 
+  }},
+  "ai_strengths": ["<Turkish, only from observed actions>", "..."],
+  "ai_improvements": ["<Turkish, only from observed actions>", "..."],
+  "ai_scout_report": "<Single consolidated scout report in Turkish. One paragraph. Explain what was observed and which stats could NOT be measured.>",
+  "key_moments": [
+    {{"time_sec": <int, seconds from the start of the clip>, "attribute": "<one of the measured_stats keys>", "label": "<max 6 Turkish words, e.g. 'Sol ayakla uzak köşeye şut'>"}}
+  ]
+}}
+
+key_moments: 2-6 of the most telling actions, in chronological order, with accurate timestamps.
+Only include moments you can actually see. Empty list if none.
+
+measured_stats keys allowed: pace, finishing, passing, dribbling, defending, strength.
+Include ONLY keys with direct video evidence. Omit unobserved keys entirely.
+ALL text MUST be Turkish. JSON only.
+"""
+        response = _model.generate_content(
+            [uploaded, prompt],
+            request_options={"timeout": 600},
+        )
+        raw = (
+            response.text.replace("```json", "").replace("```JSON", "").replace("```", "").strip()
+        )
+        result: dict = json.loads(raw)
+        result = _normalize_highlight_result(result)
+
+        if not isinstance(result.get("ai_strengths"), list):
+            result["ai_strengths"] = ["Gözlemlenen performans değerlendirildi."]
+        if not isinstance(result.get("ai_improvements"), list):
+            result["ai_improvements"] = ["Gelişim alanları raporda belirtildi."]
+        if not result.get("ai_scout_report"):
+            result["ai_scout_report"] = "Video analizi tamamlandı."
+
+        result["compatible"] = result.get("overall_rating", 50) > 15
+        return result
+    except Exception as exc:
+        print(f"[VISION] analyze_highlight_video error: {exc}")
+        return dict(_ERROR_RESULT)
+    finally:
+        if uploaded:
+            try:
+                _delete_remote_file(uploaded)
+            except Exception:
+                pass
+
+
+_HIGHLIGHT_ATTR_LABELS = {
+    "pace": "Hız",
+    "finishing": "Bitiricilik",
+    "passing": "Pas",
+    "dribbling": "Dripling",
+    "defending": "Defans",
+    "strength": "Fizik",
+}
+_HIGHLIGHT_FIFA_KEYS = tuple(_HIGHLIGHT_ATTR_LABELS.keys())
+
+
+def _normalize_highlight_result(result: dict) -> dict:
+    """Yalnızca measured_stats'tan puan üret; tekrarlayan yorum/ tahmin kaldır."""
+    rec = str(result.get("recommended_position") or "").strip()
+    from position_skills_config import POSITIONS
+
+    if rec not in POSITIONS:
+        for p in POSITIONS:
+            if p.lower() in rec.lower() or rec.lower() in p.lower():
+                rec = p
+                break
+        else:
+            rec = rec or "Orta Saha"
+    result["recommended_position"] = rec
+
+    try:
+        result["position_confidence"] = max(
+            0, min(100, int(result.get("position_confidence", 50)))
+        )
+    except (TypeError, ValueError):
+        result["position_confidence"] = 50
+
+    measured_raw = result.get("measured_stats")
+    if not isinstance(measured_raw, dict):
+        measured_raw = {}
+        for key in _HIGHLIGHT_FIFA_KEYS:
+            val = result.get(key)
+            if val is not None:
+                measured_raw[key] = val
+
+    for key in _HIGHLIGHT_FIFA_KEYS:
+        result[key] = None
+
+    breakdown: list[dict] = []
+    observed_scores: list[int] = []
+    for key in _HIGHLIGHT_FIFA_KEYS:
+        if key not in measured_raw:
+            continue
+        try:
+            score = max(1, min(100, int(measured_raw[key])))
+        except (TypeError, ValueError):
+            continue
+        result[key] = score
+        observed_scores.append(score)
+        breakdown.append(
+            {
+                "slot": 1,
+                "skill": result.get("primary_focus") or "Video analizi",
+                "label": _HIGHLIGHT_ATTR_LABELS[key],
+                "score": score,
+                "attribute": key,
+                "observation": "",
+                "observed": True,
+            }
+        )
+
+    if observed_scores:
+        result["overall_rating"] = max(
+            1, min(100, round(sum(observed_scores) / len(observed_scores)))
+        )
+    else:
+        try:
+            result["overall_rating"] = max(
+                1, min(100, int(result.get("overall_rating", 10)))
+            )
+        except (TypeError, ValueError):
+            result["overall_rating"] = 10
+
+    result["slot_breakdown"] = breakdown
+    result["analysis_version"] = "highlight_v1"
+    result["key_moments"] = _normalize_key_moments(result.get("key_moments"))
+    return result
+
+
+_MAX_KEY_MOMENTS = 8
+
+
+def _normalize_key_moments(raw) -> list[dict]:
+    """Zaman damgalı anları temizle: geçerli saniye, kısa etiket, sıralı, tekrarsız."""
+    if not isinstance(raw, list):
+        return []
+    seen: set[int] = set()
+    moments: list[dict] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        try:
+            sec = int(round(float(item.get("time_sec"))))
+        except (TypeError, ValueError):
+            continue
+        label = " ".join(str(item.get("label") or "").split())[:60]
+        if sec < 0 or sec > 60 * 60 or not label or sec in seen:
+            continue
+        attribute = item.get("attribute")
+        moments.append(
+            {
+                "time_sec": sec,
+                "label": label,
+                "attribute": attribute if attribute in _HIGHLIGHT_FIFA_KEYS else None,
+            }
+        )
+        seen.add(sec)
+    moments.sort(key=lambda m: m["time_sec"])
+    return moments[:_MAX_KEY_MOMENTS]

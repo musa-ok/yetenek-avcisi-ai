@@ -174,9 +174,11 @@ def discover_players(
     city: Optional[str] = Query(None),
     rising_7d: bool = Query(False),
     db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
 ):
     return discover_players_as_dicts(
         db,
+        viewer=current_user,
         position=position,
         min_age=min_age,
         max_age=max_age,
@@ -192,14 +194,22 @@ def compare_players(
     a: int = Query(..., description="Oyuncu A id"),
     b: int = Query(..., description="Oyuncu B id"),
     db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
 ):
+    from services.access import is_admin
+
     def _side(pid: int) -> dict:
         p = (
             db.query(models_multivideo.PlayerMultiVideo)
             .filter(models_multivideo.PlayerMultiVideo.id == pid)
             .first()
         )
-        if not p:
+        visible = p is not None and (
+            p.user_id == current_user.id
+            or is_admin(current_user)
+            or bool(p.discover_visible)
+        )
+        if not visible:
             raise HTTPException(status_code=404, detail=f"Oyuncu {pid} bulunamadi.")
         owner = db.query(models.User).filter(models.User.id == p.user_id).first()
         comm = ph.build_community_rating_summary_mv(db, pid)

@@ -1,6 +1,7 @@
 """Multivideo AI analizi — slot bazlı (v1) + arka plan görevi."""
 from __future__ import annotations
 
+import logging
 import os
 import shutil
 import urllib.request
@@ -21,11 +22,24 @@ from services.multivideo_slots import (
 )
 
 
+logger = logging.getLogger(__name__)
+
+# İstisna metni kullanıcıya gösterilmez; ayrıntı loglara yazılır.
+GENERIC_ANALYSIS_ERROR = (
+    "Analiz sırasında beklenmeyen bir sorun oluştu. Lütfen tekrar deneyin."
+)
+
+
 def _download_item_to_tmp(player_id: int, idx: int, url: str) -> str | None:
     tmp = f"/tmp/fin_{player_id}_{idx}_{_uuid.uuid4()}.mp4"
     try:
         if url.startswith("/static/"):
             candidates = [
+                # StorageService ile aynı dizin (LOCAL_STORAGE_PATH ayarlıysa).
+                os.path.join(
+                    os.getenv("LOCAL_STORAGE_PATH", "static/videos"),
+                    os.path.basename(url),
+                ),
                 os.path.join(os.path.dirname(__file__), "..", url.lstrip("/")),
                 os.path.join(os.getcwd(), url.lstrip("/")),
             ]
@@ -39,8 +53,8 @@ def _download_item_to_tmp(player_id: int, idx: int, url: str) -> str | None:
         elif os.path.exists(url):
             shutil.copy(url, tmp)
             return tmp
-    except Exception as dl_err:
-        print(f"[FINALIZE] Video {idx} indirilemedi: {dl_err}")
+    except Exception:
+        logger.exception("Video indirilemedi (player_id=%s, idx=%s)", player_id, idx)
     return None
 
 
@@ -92,6 +106,18 @@ def _notify_player_analysis_success(
         player_name=player.name or "Oyuncu",
         player_user_id=player.user_id,
     )
+
+
+def _notify_saved_searches(db: Session, player: models_multivideo.PlayerMultiVideo) -> None:
+    """Bildirim hatası analiz sonucunu bozmasın."""
+    try:
+        from services.engagement import notify_saved_search_matches
+
+        db.refresh(player)
+        notify_saved_search_matches(db, player)
+    except Exception:
+        logger.exception("Kayıtlı arama bildirimi gönderilemedi (player_id=%s)", player.id)
+        db.rollback()
 
 
 def run_multivideo_finalize(player_id: int) -> dict:
@@ -264,9 +290,11 @@ def run_multivideo_finalize(player_id: int) -> dict:
         )
 
         _notify_player_analysis_success(db, player, old_ovr=old_ovr)
+        _notify_saved_searches(db, player)
 
         return {"ok": True, "player": player.to_dict()}
-    except Exception as exc:
+    except Exception:
+        logger.exception("Analiz başarısız (player_id=%s)", player_id)
         db.rollback()
         try:
             player = (
@@ -276,12 +304,169 @@ def run_multivideo_finalize(player_id: int) -> dict:
             )
             if player:
                 player.analysis_status = "failed"
-                player.analysis_error = f"Analiz hatası: {exc}"
+                player.analysis_error = GENERIC_ANALYSIS_ERROR
                 db.commit()
                 _notify_player_analysis_failed(db, player, player.analysis_error)
         except Exception:
-            pass
-        return {"ok": False, "error": str(exc), "retryable": True}
+            logger.exception("Analiz hata durumu yazılamadı (player_id=%s)", player_id)
+        return {"ok": False, "error": GENERIC_ANALYSIS_ERROR, "retryable": True}
+    finally:
+        for tmp in temp_paths:
+            try:
+                os.remove(tmp)
+            except Exception:
+                pass
+        db.close()
+
+
+def run_highlight_finalize(player_id: int) -> dict:
+    """Tek highlight videosu → AI mevki önerisi + OVR."""
+    db = SessionLocal()
+    temp_paths: list[str] = []
+    try:
+        player = (
+            db.query(models_multivideo.PlayerMultiVideo)
+            .filter(models_multivideo.PlayerMultiVideo.id == player_id)
+            .first()
+        )
+        if not player:
+            return {"ok": False, "error": "Oyuncu bulunamadı."}
+
+        player.analysis_status = "processing"
+        player.analysis_error = None
+        db.commit()
+
+        if not player.is_complete:
+            player.analysis_status = "failed"
+            player.analysis_error = "Highlight videosu yüklenmedi."
+            db.commit()
+            _notify_player_analysis_failed(db, player, player.analysis_error)
+            return {"ok": False, "error": player.analysis_error}
+
+        url = player.highlight_video_url
+        if not url:
+            player.analysis_status = "failed"
+            player.analysis_error = "Highlight videosu bulunamadı."
+            db.commit()
+            return {"ok": False, "error": player.analysis_error}
+
+        local = _download_item_to_tmp(player_id, 1, url)
+        if not local:
+            player.analysis_status = "failed"
+            player.analysis_error = "Video hazırlanamadı."
+            db.commit()
+            return {"ok": False, "error": player.analysis_error, "retryable": True}
+        temp_paths.append(local)
+
+        result = vision.analyze_highlight_video(local)
+        if not result.get("compatible", True) or int(result.get("overall_rating") or 0) <= 15:
+            err_msg = vision._normalize_mismatch_message(
+                result.get("ai_scout_report") or "Video analiz edilemedi."
+            )
+            player.analysis_status = "failed"
+            player.analysis_error = err_msg
+            db.commit()
+            _notify_player_analysis_failed(db, player, err_msg)
+            return {
+                "ok": False,
+                "error": err_msg,
+                "retryable": True,
+                "player": player.to_dict(),
+            }
+
+        from position_skills_config import get_position_code
+
+        rec_pos = str(result.get("recommended_position") or "Orta Saha")
+        player.recommended_position = rec_pos
+        player.recommended_position_confidence = int(
+            result.get("position_confidence") or 50
+        )
+        player.position_rationale = result.get("position_rationale")
+        if not player.position or player.position_source != "user_confirmed":
+            player.position = rec_pos
+            player.position_code = get_position_code(rec_pos)
+            player.position_source = "ai"
+
+        breakdown = result.get("slot_breakdown") or []
+        skill_scores: dict = {
+            "slot_breakdown": breakdown,
+            "analysis_version": "highlight_v1",
+            "footage_type": result.get("footage_type"),
+            "primary_focus": result.get("primary_focus"),
+            "moments": result.get("key_moments") or [],
+        }
+        for key in (
+            "pace",
+            "finishing",
+            "passing",
+            "dribbling",
+            "defending",
+            "strength",
+        ):
+            val = result.get(key)
+            if val is not None:
+                skill_scores[key] = val
+        new_ovr = slot_scoring.compute_unified_ovr(skill_scores, player.position or rec_pos)
+        skill_scores = slot_scoring.ensure_fifa_six_in_skill_scores(skill_scores, new_ovr)
+
+        from services.discover_visibility import (
+            prior_session_overall_rating_for_user,
+            resolve_previous_overall_before_finalize,
+            refresh_discover_visibility,
+        )
+
+        old_ovr = int(player.overall_rating or 0)
+        prior_session_ovr = prior_session_overall_rating_for_user(
+            db,
+            user_id=player.user_id,
+            position=player.position or rec_pos,
+            exclude_player_id=player.id,
+        )
+        prev_ref = resolve_previous_overall_before_finalize(
+            player, prior_session_ovr=prior_session_ovr
+        )
+        if prev_ref is not None:
+            player.previous_overall_rating = prev_ref
+
+        player.overall_rating = max(1, min(100, new_ovr))
+        player.skill_scores = skill_scores
+        player.ai_summary_report = result.get("ai_scout_report")
+        player.ai_strengths = result.get("ai_strengths") or []
+        player.ai_improvements = result.get("ai_improvements") or []
+        player.analysis_status = "completed"
+        player.analysis_error = None
+
+        flag_modified(player, "skill_scores")
+        flag_modified(player, "ai_strengths")
+        flag_modified(player, "ai_improvements")
+        db.commit()
+
+        refresh_discover_visibility(
+            db,
+            user_id=player.user_id,
+            position=player.position or rec_pos,
+            winner_player_id=player.id,
+        )
+        _notify_player_analysis_success(db, player, old_ovr=old_ovr)
+        _notify_saved_searches(db, player)
+        return {"ok": True, "player": player.to_dict()}
+    except Exception:
+        logger.exception("Analiz başarısız (player_id=%s)", player_id)
+        db.rollback()
+        try:
+            player = (
+                db.query(models_multivideo.PlayerMultiVideo)
+                .filter(models_multivideo.PlayerMultiVideo.id == player_id)
+                .first()
+            )
+            if player:
+                player.analysis_status = "failed"
+                player.analysis_error = GENERIC_ANALYSIS_ERROR
+                db.commit()
+                _notify_player_analysis_failed(db, player, player.analysis_error)
+        except Exception:
+            logger.exception("Analiz hata durumu yazılamadı (player_id=%s)", player_id)
+        return {"ok": False, "error": GENERIC_ANALYSIS_ERROR, "retryable": True}
     finally:
         for tmp in temp_paths:
             try:

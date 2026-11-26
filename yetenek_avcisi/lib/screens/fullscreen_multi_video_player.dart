@@ -1,3 +1,4 @@
+import 'package:yetenek_avcisi/core/theme/scoutiq_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
@@ -8,10 +9,18 @@ class FullscreenMultiVideoPlayer extends StatefulWidget {
   final List<String> videoUrls;
   final String playerName;
 
+  /// İlk videonun başlayacağı an (öne çıkan ana dokunulduysa).
+  final Duration? startAt;
+
+  /// İlk videodaki öne çıkan anlar; altta atlama çipleri olarak gösterilir.
+  final List<AnalysisMoment> moments;
+
   const FullscreenMultiVideoPlayer({
     super.key,
     required this.videoUrls,
     required this.playerName,
+    this.startAt,
+    this.moments = const [],
   });
 
   @override
@@ -104,6 +113,10 @@ class _FullscreenMultiVideoPlayerState extends State<FullscreenMultiVideoPlayer>
         return;
       }
 
+      final start = widget.startAt;
+      if (index == 0 && start != null && start < controller.value.duration) {
+        await controller.seekTo(start);
+      }
       setState(() {
         _controller = controller;
         _switching = false;
@@ -206,7 +219,7 @@ class _FullscreenMultiVideoPlayerState extends State<FullscreenMultiVideoPlayer>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.error_outline, color: Colors.red, size: 48),
+                    const Icon(Icons.error_outline, color: ScoutiqColors.error, size: 48),
                     const SizedBox(height: 12),
                     Text(
                       _error!,
@@ -389,7 +402,40 @@ class _FullscreenMultiVideoPlayerState extends State<FullscreenMultiVideoPlayer>
                             ),
                           ),
                         ),
-                      const SizedBox(height: 8),
+                      if (_currentIndex == 0 && widget.moments.isNotEmpty)
+                        SizedBox(
+                          height: 40,
+                          child: ListView.separated(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            scrollDirection: Axis.horizontal,
+                            itemCount: widget.moments.length,
+                            separatorBuilder: (_, __) => const SizedBox(width: 8),
+                            itemBuilder: (context, i) {
+                              final m = widget.moments[i];
+                              return GestureDetector(
+                                onTap: () async {
+                                  await _controller?.seekTo(m.position);
+                                  await _controller?.play();
+                                  if (mounted) setState(() => _isPlaying = true);
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.55),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(color: Colors.white24),
+                                  ),
+                                  child: Text(
+                                    '${m.timeLabel}  ${m.label}',
+                                    style: ScoutiqText.label(size: 12.5),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      const SizedBox(height: 10),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: ClipRRect(

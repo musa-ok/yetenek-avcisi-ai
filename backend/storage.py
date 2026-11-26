@@ -99,3 +99,50 @@ class StorageService:
 
 # Global storage service instance
 storage_service = StorageService()
+
+
+# ── Doğrudan (istemci → Cloudinary) yükleme ─────────────────────────────────
+# Video API sürecinin belleğinden geçmez; istemci imzalı istekle doğrudan
+# Cloudinary'ye yükler, sonra sunucu kaynağı Cloudinary'den doğrular.
+
+
+def cloudinary_enabled() -> bool:
+    return bool(_use_cloudinary)
+
+
+def sign_direct_video_upload(public_id: str) -> dict:
+    """İmzalı Cloudinary yükleme parametreleri."""
+    import time as _time
+
+    import cloudinary.utils
+
+    cfg = cloudinary.config()
+    timestamp = int(_time.time())
+    params = {"public_id": public_id, "timestamp": timestamp}
+    signature = cloudinary.utils.api_sign_request(params, cfg.api_secret)
+    return {
+        "upload_url": f"https://api.cloudinary.com/v1_1/{cfg.cloud_name}/video/upload",
+        "fields": {
+            "api_key": cfg.api_key,
+            "timestamp": str(timestamp),
+            "public_id": public_id,
+            "signature": signature,
+        },
+    }
+
+
+def fetch_video_resource(public_id: str) -> Optional[dict]:
+    """Yüklenen videonun Cloudinary kaydı (yoksa None)."""
+    import cloudinary.api
+
+    try:
+        return cloudinary.api.resource(public_id, resource_type="video")
+    except Exception:
+        return None
+
+
+def delete_video_resource(public_id: str) -> None:
+    try:
+        cloudinary.uploader.destroy(public_id, resource_type="video")
+    except Exception:
+        pass

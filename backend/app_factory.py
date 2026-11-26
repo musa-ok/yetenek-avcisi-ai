@@ -18,8 +18,11 @@ import models_multivideo
 import models_product
 from database import engine
 from services.schema_patches import ensure_discover_visible_column, ensure_schema_patches
+from routers.account_admin import router as account_admin_router
 from routers.api_routes import router as api_router
+from routers.multivideo import router as multivideo_router
 from routers.auth import router as auth_v2_router
+from routers.engagement import router as engagement_router
 from routers.product_features import router as product_router
 from upload_rate_limit_middleware import UploadRateLimitMiddleware
 
@@ -31,6 +34,12 @@ if SENTRY_DSN:
         sentry_sdk.init(dsn=SENTRY_DSN, integrations=[FastApiIntegration()], traces_sample_rate=0.1)
     except ImportError:
         print("[SENTRY] sentry-sdk yüklü değil, atlanıyor.")
+
+
+def _cors_origins() -> list[str]:
+    raw = os.getenv("CORS_ORIGINS", "*")
+    origins = [o.strip() for o in raw.split(",") if o.strip()]
+    return origins or ["*"]
 
 
 def create_app() -> FastAPI:
@@ -67,10 +76,14 @@ def create_app() -> FastAPI:
         os.makedirs("static")
     app.mount("/static", StaticFiles(directory="static"), name="static")
 
+    cors_origins = _cors_origins()
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=os.getenv("CORS_ORIGINS", "*").split(","),
-        allow_credentials=True,
+        allow_origins=cors_origins,
+        # Joker köken + kimlik bilgisi, her sitenin kullanıcı adına istek
+        # atabilmesi demektir. Mobil istemci Bearer token kullandığı için
+        # kimlik bilgisi yalnızca açıkça listelenen kökenlere açılır.
+        allow_credentials="*" not in cors_origins,
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -81,10 +94,17 @@ def create_app() -> FastAPI:
     app.include_router(auth_v2_router, prefix="/api/v1/auth")
     # product_router önce: /players/compare ve /players/discover,
     # api_router'daki /players/{player_id} ile çakışmasın.
-    app.include_router(product_router)
-    app.include_router(product_router, prefix="/api/v1")
-    app.include_router(api_router)
-    app.include_router(api_router, prefix="/api/v1")
+    # multivideo_router da api_router'dan önce: /players/multivideo/... yolları
+    # /players/{player_id} tarafından yakalanmasın.
+    for router in (
+        product_router,
+        engagement_router,
+        multivideo_router,
+        account_admin_router,
+        api_router,
+    ):
+        app.include_router(router)
+        app.include_router(router, prefix="/api/v1")
 
     return app
 

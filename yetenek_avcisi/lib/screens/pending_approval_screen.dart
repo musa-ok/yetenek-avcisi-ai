@@ -1,3 +1,4 @@
+import 'package:yetenek_avcisi/core/theme/scoutiq_theme.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -60,7 +61,7 @@ class _PendingApprovalScreenState extends State<PendingApprovalScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF151C2B),
+        backgroundColor: const Color(0xFF10161F),
         title: const Text('Çıkış yap', style: TextStyle(color: Colors.white)),
         content: const Text(
           'Başka bir hesapla giriş yapmak için çıkış yapılacak.',
@@ -73,7 +74,7 @@ class _PendingApprovalScreenState extends State<PendingApprovalScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Çıkış Yap', style: TextStyle(color: Colors.redAccent)),
+            child: const Text('Çıkış Yap', style: TextStyle(color: ScoutiqColors.error)),
           ),
         ],
       ),
@@ -140,7 +141,7 @@ class _PendingApprovalScreenState extends State<PendingApprovalScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         AppSnackBars.custom(
           'Lütfen önce bir belge seçin.',
-          backgroundColor: Colors.orange,
+          backgroundColor: ScoutiqColors.warningContainer,
         ),
       );
       return;
@@ -209,9 +210,9 @@ class _PendingApprovalScreenState extends State<PendingApprovalScreen> {
         if (!didPop) _logout();
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF0B0F19),
+        backgroundColor: const Color(0xFF06090E),
         appBar: AppBar(
-          backgroundColor: const Color(0xFF0B0F19),
+          backgroundColor: const Color(0xFF06090E),
           elevation: 0,
           automaticallyImplyLeading: false,
           title: const Text(
@@ -318,14 +319,14 @@ class _PendingApprovalScreenState extends State<PendingApprovalScreen> {
                             padding: const EdgeInsets.all(12),
                             margin: const EdgeInsets.only(bottom: 16),
                             decoration: BoxDecoration(
-                              color: Colors.red.withOpacity(0.12),
+                              color: ScoutiqColors.error.withOpacity(0.12),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: Colors.red.withOpacity(0.3)),
+                              border: Border.all(color: ScoutiqColors.error.withOpacity(0.3)),
                             ),
                             child: Text(
                               _errorMessage!,
                               style: const TextStyle(
-                                color: Colors.redAccent,
+                                color: ScoutiqColors.error,
                                 fontSize: 13,
                               ),
                               textAlign: TextAlign.center,
@@ -352,7 +353,7 @@ class _PendingApprovalScreenState extends State<PendingApprovalScreen> {
                                     width: 22,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2.5,
-                                      color: Color(0xFF0B0F19),
+                                      color: Color(0xFF06090E),
                                     ),
                                   )
                                 : const Text(
@@ -401,7 +402,7 @@ class _PendingApprovalScreenState extends State<PendingApprovalScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF151C2B),
+        color: const Color(0xFF10161F),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: _selectedFile != null

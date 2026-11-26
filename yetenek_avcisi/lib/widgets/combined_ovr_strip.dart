@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:yetenek_avcisi/core/theme/scoutiq_theme.dart';
 
-/// AI / Topluluk / Birleşik OVR satırı (scout puanı varken).
+/// Puanın kaynağı: yalnızca AI tahmini mi, yoksa scout puanlarıyla birleşik mi.
 class CombinedOvrStrip extends StatelessWidget {
   const CombinedOvrStrip({
     super.key,
@@ -17,59 +18,70 @@ class CombinedOvrStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (scoutCount <= 0 || communityOvr == null) {
-      return const SizedBox.shrink();
-    }
+    final hasCommunity = scoutCount > 0 && communityOvr != null;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
+    if (!hasCommunity) {
+      return Row(
         children: [
-          _chip('AI', aiOvr, const Color(0xFF64B5F6)),
-          _chip('Topluluk', communityOvr!, const Color(0xFFFFB74D)),
-          _chip('Birleşik', displayOvr, const Color(0xFF00E676), bold: true),
-          Text(
-            '$scoutCount scout',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.45),
-              fontSize: 12,
+          const Icon(
+            Icons.auto_awesome_rounded,
+            size: 14,
+            color: ScoutiqColors.textMuted,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              'AI tahmini · henüz scout puanı yok',
+              style: ScoutiqText.body(
+                size: 12.5,
+                color: ScoutiqColors.textMuted,
+              ),
             ),
           ),
         ],
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+      decoration: BoxDecoration(
+        color: ScoutiqColors.surface,
+        borderRadius: BorderRadius.circular(ScoutiqRadii.tile),
+        border: Border.all(color: ScoutiqColors.border),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            _cell('AI', aiOvr, ScoutiqColors.sky),
+            const VerticalDivider(width: 1),
+            _cell(
+              'Scout ($scoutCount)',
+              communityOvr!,
+              ScoutiqColors.gold,
+            ),
+            const VerticalDivider(width: 1),
+            _cell('Birleşik', displayOvr, ScoutiqColors.primary),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _chip(String label, int value, Color color, {bool bold = false}) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          '$label: ',
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.55),
-            fontSize: 13,
-            fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+  Widget _cell(String label, int value, Color color) {
+    return Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('$value', style: ScoutiqText.numeric(size: 24, color: color)),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ScoutiqText.body(size: 11.5),
           ),
-        ),
-        Text(
-          '$value',
-          style: TextStyle(
-            color: color,
-            fontSize: 13,
-            fontWeight: bold ? FontWeight.w800 : FontWeight.w700,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

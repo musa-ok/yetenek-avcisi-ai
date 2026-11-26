@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 /// FIFA kart PNG — watermark + Story (9:16) formatı.
 class FifaShareImage {
-  static const Color _watermarkColor = Color(0xFF00FF87);
+  static const Color _watermarkColor = Color(0xFF00E88A);
 
   static Future<Uint8List> addWatermark(Uint8List pngBytes) async {
     final codec = await ui.instantiateImageCodec(pngBytes);
@@ -58,7 +58,7 @@ class FifaShareImage {
 
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
-    final bg = Paint()..color = const Color(0xFF0B0F19);
+    final bg = Paint()..color = const Color(0xFF06090E);
     canvas.drawRect(
       Rect.fromLTWH(0, 0, storyW.toDouble(), storyH.toDouble()),
       bg,

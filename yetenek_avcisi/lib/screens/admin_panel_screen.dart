@@ -1,3 +1,4 @@
+import 'package:yetenek_avcisi/core/theme/scoutiq_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
@@ -82,7 +83,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Reddet', style: TextStyle(color: Colors.redAccent)),
+            child: const Text('Reddet', style: TextStyle(color: ScoutiqColors.error)),
           ),
         ],
       ),
@@ -171,7 +172,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Belge URL bulunamadı'),
-          backgroundColor: Colors.red,
+          backgroundColor: ScoutiqColors.errorContainer,
         ),
       );
       return;
@@ -187,7 +188,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Belge açılamadı: $fullUrl'),
-            backgroundColor: Colors.red,
+            backgroundColor: ScoutiqColors.errorContainer,
           ),
         );
       }
@@ -197,9 +198,9 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0F19),
+      backgroundColor: const Color(0xFF06090E),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0B0F19),
+        backgroundColor: const Color(0xFF06090E),
         elevation: 0,
         title: const Text(
           'Admin Panel',
@@ -236,7 +237,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
     if (_isLoading) {
       return const Center(
         child: CircularProgressIndicator(
-          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF00E676)),
+          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF00E88A)),
         ),
       );
     }
@@ -250,13 +251,13 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
             children: [
               const Icon(
                 Icons.error_outline,
-                color: Colors.red,
+                color: ScoutiqColors.error,
                 size: 64,
               ),
               const SizedBox(height: 16),
               Text(
                 _errorMessage!,
-                style: const TextStyle(color: Colors.red, fontSize: 16),
+                style: const TextStyle(color: ScoutiqColors.error, fontSize: 16),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
@@ -265,7 +266,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                 icon: const Icon(Icons.refresh),
                 label: const Text('Tekrar Dene'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00E676),
+                  backgroundColor: const Color(0xFF00E88A),
                   foregroundColor: Colors.black,
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 ),
@@ -282,20 +283,20 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
         if (_successMessage != null)
           Container(
             width: double.infinity,
-            color: Colors.green.withOpacity(0.2),
+            color: ScoutiqColors.success.withOpacity(0.2),
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                const Icon(Icons.check_circle, color: Colors.green),
+                const Icon(Icons.check_circle, color: ScoutiqColors.success),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     _successMessage!,
-                    style: const TextStyle(color: Colors.green),
+                    style: const TextStyle(color: ScoutiqColors.success),
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, color: Colors.green, size: 18),
+                  icon: const Icon(Icons.close, color: ScoutiqColors.success, size: 18),
                   onPressed: () => setState(() => _successMessage = null),
                 ),
               ],
@@ -416,12 +417,12 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                   width: 50,
                   height: 50,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF00E676).withOpacity(0.2),
+                    color: const Color(0xFF00E88A).withOpacity(0.2),
                     borderRadius: BorderRadius.circular(25),
                   ),
                   child: const Icon(
                     Icons.person,
-                    color: Color(0xFF00E676),
+                    color: Color(0xFF00E88A),
                     size: 28,
                   ),
                 ),
@@ -462,7 +463,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.orange.withOpacity(0.2),
+                    color: ScoutiqColors.warning.withOpacity(0.2),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Row(
@@ -470,14 +471,14 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     children: [
                       Icon(
                         Icons.hourglass_empty,
-                        color: Colors.orange,
+                        color: ScoutiqColors.warning,
                         size: 14,
                       ),
                       SizedBox(width: 4),
                       Text(
                         'Onay Bekliyor',
                         style: TextStyle(
-                          color: Colors.orange,
+                          color: ScoutiqColors.warning,
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                         ),
@@ -498,7 +499,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                   Icons.person_add_alt_1_outlined,
                   size: 14,
                   color: inviteLabel != null
-                      ? const Color(0xFF00E676)
+                      ? const Color(0xFF00E88A)
                       : Colors.white.withOpacity(0.4),
                 ),
                 const SizedBox(width: 6),
@@ -507,7 +508,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     inviteText,
                     style: TextStyle(
                       color: inviteLabel != null
-                          ? const Color(0xFF00E676)
+                          ? const Color(0xFF00E88A)
                           : Colors.white.withOpacity(0.45),
                       fontSize: 13,
                       fontWeight:
@@ -567,8 +568,8 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     icon: const Icon(Icons.cancel_outlined, size: 18),
                     label: const Text('Reddet'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.redAccent,
-                      side: const BorderSide(color: Colors.redAccent),
+                      foregroundColor: ScoutiqColors.error,
+                      side: const BorderSide(color: ScoutiqColors.error),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                   ),
@@ -580,7 +581,7 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     icon: const Icon(Icons.check_circle, size: 18),
                     label: const Text('Onayla'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF00E676),
+                      backgroundColor: const Color(0xFF00E88A),
                       foregroundColor: Colors.black,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       elevation: 0,

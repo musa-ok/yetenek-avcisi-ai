@@ -26,7 +26,26 @@ services:
       ENVIRONMENT: staging
       DATABASE_URL: postgresql://scoutiq:scoutiq@postgres:5432/scoutiq
       REDIS_URL: redis://redis:6379/0
+      ANALYSIS_QUEUE: redis
       AUTO_CREATE_TABLES: "true"
+      SECRET_KEY: change-me-staging-secret
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./backend:/app
+
+  # Analiz kuyruğunu işler (services/job_queue.py).
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: rq worker analysis --url redis://redis:6379/0
+    environment:
+      ENVIRONMENT: staging
+      DATABASE_URL: postgresql://scoutiq:scoutiq@postgres:5432/scoutiq
+      REDIS_URL: redis://redis:6379/0
       SECRET_KEY: change-me-staging-secret
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     depends_on:

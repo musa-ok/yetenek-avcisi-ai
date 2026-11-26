@@ -6,10 +6,11 @@ import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../app_theme.dart';
+import '../core/theme/scoutiq_theme.dart';
 import '../core/utils/fifa_share_image.dart';
 import '../core/utils/fifa_six_stats.dart';
 import '../core/utils/share_helper.dart';
+import 'design/scoutiq_ui.dart';
 import 'home_merged_stats_labels.dart';
 
 /// Ana sayfa — birleştirilmiş güncel 6 stat + hero OVR + paylaşım.
@@ -19,11 +20,15 @@ class HomeMergedStatsSection extends StatefulWidget {
     required this.merged,
     required this.labels,
     required this.playerName,
+    this.recentOvrTrend = const [],
+    this.onOpenDevelopment,
   });
 
   final MergedLatestSixStats merged;
   final HomeMergedStatsLabels labels;
   final String playerName;
+  final List<int> recentOvrTrend;
+  final VoidCallback? onOpenDevelopment;
 
   @override
   State<HomeMergedStatsSection> createState() => _HomeMergedStatsSectionState();
@@ -93,221 +98,247 @@ class _HomeMergedStatsSectionState extends State<HomeMergedStatsSection> {
   Widget build(BuildContext context) {
     final m = widget.merged;
     final lab = widget.labels;
-    const accent = AppColors.accentGreen;
-    const cardBg = AppColors.cardBackground;
+    final hasOvr = m.overallRating > 0;
+    final ovrColor = hasOvr
+        ? StatColorScale.colorFor(m.overallRating)
+        : ScoutiqColors.textMuted;
 
-    final gridStats = <_GridStat>[
-      _GridStat(lab.statPace, m.displayStat(m.pace), Icons.directions_run_rounded, m.pace),
-      _GridStat(lab.statShooting, m.displayStat(m.finishing), Icons.sports_soccer_rounded, m.finishing),
-      _GridStat(lab.statPassing, m.displayStat(m.passing), Icons.swap_horiz_rounded, m.passing),
-      _GridStat(lab.statDribbling, m.displayStat(m.dribbling), Icons.control_camera_rounded, m.dribbling),
-      _GridStat(lab.statDefending, m.displayStat(m.defending), Icons.shield_outlined, m.defending),
-      _GridStat(lab.statPhysical, m.displayStat(m.strength), Icons.fitness_center_rounded, m.strength),
+    final cells = <({String label, int? value})>[
+      (label: lab.statPace, value: m.pace),
+      (label: lab.statShooting, value: m.finishing),
+      (label: lab.statPassing, value: m.passing),
+      (label: lab.statDribbling, value: m.dribbling),
+      (label: lab.statDefending, value: m.defending),
+      (label: lab.statPhysical, value: m.strength),
     ];
+    final radarStats = <({String label, int? value})>[
+      for (final c in cells) (label: _shortLabel(c.label), value: c.value),
+    ];
+    final delta = m.ovrDelta7d;
+    final trend = widget.recentOvrTrend;
+
+    if (!hasOvr && !m.hasMeasurableStats) {
+      return ScoutiqCard(
+        padding: EdgeInsets.zero,
+        child: SizedBox(
+          width: double.infinity,
+          child: ScoutiqEmptyState(
+            compact: true,
+            icon: Icons.insights_rounded,
+            title: lab.sectionTitle,
+            message: lab.myStatsEmptyHint,
+          ),
+        ),
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                lab.sectionTitle,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            IconButton(
-              key: _shareAnchorKey,
-              tooltip: lab.shareStats,
-              onPressed: _sharing ? null : _shareStats,
-              icon: _sharing
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: accent,
-                      ),
-                    )
-                  : const Icon(Icons.ios_share_rounded, color: accent),
-            ),
-          ],
-        ),
-        if (m.ovrDelta7d != null && m.ovrDelta7d! > 0) ...[
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                lab.ovrRise7d(m.ovrDelta7d!),
-                style: const TextStyle(
-                  color: accent,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12,
-                ),
-              ),
-            ),
-          ),
-        ],
-        if (!m.hasMeasurableStats) ...[
-          const SizedBox(height: 6),
-          Text(
-            lab.myStatsEmptyHint,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.55),
-              height: 1.4,
-            ),
-          ),
-        ],
-        const SizedBox(height: 16),
         RepaintBoundary(
           key: _shareKey,
           child: Container(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
             decoration: BoxDecoration(
-              color: cardBg,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white12),
+              gradient: ScoutiqGradients.hero,
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(
+                color: ScoutiqColors.primary.withValues(alpha: 0.18),
+              ),
             ),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  lab.ratingOverall,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.65),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.6,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _HeroOvrBadge(value: m.displayOverall),
-                const SizedBox(height: 20),
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 1.35,
+                Row(
                   children: [
-                    for (final s in gridStats) _StatGridCard(stat: s),
+                    Expanded(
+                      child: Text(
+                        lab.sectionTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ScoutiqText.label(
+                          size: 13,
+                          color: ScoutiqColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                    if ((m.latestPosition ?? '').trim().isNotEmpty)
+                      ScoutiqTag(
+                        label: m.latestPosition!.trim(),
+                        color: ScoutiqColors.primary,
+                        dense: true,
+                      ),
                   ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              m.displayOverall,
+                              style: ScoutiqText.numeric(
+                                size: 92,
+                                color: ovrColor,
+                                weight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            lab.ratingOverall,
+                            style: ScoutiqText.title(size: 15),
+                          ),
+                          if (delta != null && delta > 0) ...[
+                            const SizedBox(height: 10),
+                            ScoutiqTag(
+                              label: lab.ovrRise7d(delta),
+                              icon: Icons.trending_up_rounded,
+                              color: ScoutiqColors.primary,
+                              dense: true,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    StatRadar(stats: radarStats, size: 164),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                LayoutBuilder(
+                  builder: (context, c) {
+                    const gap = 8.0;
+                    final w = (c.maxWidth - gap * 2) / 3;
+                    return Wrap(
+                      spacing: gap,
+                      runSpacing: gap,
+                      children: [
+                        for (final s in cells)
+                          SizedBox(
+                            width: w,
+                            child: ScoutiqStatCell(label: s.label, value: s.value),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
           ),
         ),
+        if (!m.hasMeasurableStats) ...[
+          const SizedBox(height: 12),
+          Text(
+            lab.myStatsEmptyHint,
+            style: ScoutiqText.body(size: 13.5),
+          ),
+        ],
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            if (trend.length >= 2)
+              Expanded(
+                child: _TrendStrip(
+                  values: trend,
+                  onTap: widget.onOpenDevelopment,
+                ),
+              )
+            else
+              const Spacer(),
+            const SizedBox(width: 10),
+            SizedBox(
+              key: _shareAnchorKey,
+              child: _sharing
+                  ? const SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Padding(
+                        padding: EdgeInsets.all(12),
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : ScoutiqIconButton(
+                      icon: Icons.ios_share_rounded,
+                      tooltip: lab.shareStats,
+                      onTap: _shareStats,
+                    ),
+            ),
+          ],
+        ),
       ],
     );
   }
-}
 
-class _HeroOvrBadge extends StatelessWidget {
-  const _HeroOvrBadge({required this.value});
-
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    const accent = AppColors.accentGreen;
-    return Container(
-      width: 132,
-      height: 132,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(
-          colors: [
-            accent.withValues(alpha: 0.35),
-            accent.withValues(alpha: 0.08),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: accent.withValues(alpha: 0.25),
-            blurRadius: 28,
-            spreadRadius: 2,
-          ),
-        ],
-        border: Border.all(color: accent, width: 2.5),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        value,
-        style: TextStyle(
-          color: value == '—' ? Colors.white38 : accent,
-          fontSize: value.length >= 2 ? 48 : 52,
-          fontWeight: FontWeight.w900,
-          height: 1,
-        ),
-      ),
-    );
+  /// Radar köşe etiketi — ilk üç harf.
+  static String _shortLabel(String label) {
+    final t = label.trim();
+    final short = t.characters.take(3).toString();
+    return short
+        .replaceAll('i', 'İ')
+        .replaceAll('ı', 'I')
+        .toUpperCase();
   }
 }
 
-class _GridStat {
-  const _GridStat(this.title, this.value, this.icon, this.rawValue);
-  final String title;
-  final String value;
-  final IconData icon;
-  final int? rawValue;
-}
+/// Son oturumların OVR seyri — dokununca gelişim ekranı.
+class _TrendStrip extends StatelessWidget {
+  const _TrendStrip({required this.values, this.onTap});
 
-class _StatGridCard extends StatelessWidget {
-  const _StatGridCard({required this.stat});
-
-  final _GridStat stat;
+  final List<int> values;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    const accent = AppColors.accentGreen;
-    final hasValue = stat.value != '—';
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.scaffoldBackground,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: hasValue
-              ? accent.withValues(alpha: 0.35)
-              : Colors.white10,
+    final up = values.last >= values.first;
+    final color = up ? ScoutiqColors.primary : ScoutiqColors.warning;
+    return Material(
+      color: ScoutiqColors.surface,
+      shape: StadiumBorder(side: const BorderSide(color: ScoutiqColors.border)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 44,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              children: [
+                Icon(
+                  up ? Icons.trending_up_rounded : Icons.trending_down_rounded,
+                  size: 18,
+                  color: color,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    values.join('  →  '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ScoutiqText.numeric(
+                      size: 18,
+                      color: ScoutiqColors.textPrimary,
+                      weight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (onTap != null) ...[
+                  Text(
+                    'Gelişim',
+                    style: ScoutiqText.label(size: 13, color: color),
+                  ),
+                  Icon(Icons.chevron_right_rounded, size: 18, color: color),
+                ],
+              ],
+            ),
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(stat.icon, color: accent, size: 22),
-          Text(
-            stat.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.85),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const Spacer(),
-          Text(
-            stat.value,
-            style: TextStyle(
-              color: hasValue ? accent : Colors.white38,
-              fontSize: hasValue ? 26 : 22,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
       ),
     );
   }

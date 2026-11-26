@@ -96,6 +96,17 @@ def set_url_for_logical_slot(
         player.video_3_skill = skill_name
 
 
+def _analysis_type(player: models_multivideo.PlayerMultiVideo) -> str:
+    raw = getattr(player, "analysis_type", None)
+    if raw and str(raw).startswith("highlight"):
+        return "highlight_v1"
+    if raw:
+        return str(raw)
+    if getattr(player, "highlight_video_url", None):
+        return "highlight_v1"
+    return "slot_v1"
+
+
 def slot_is_uploaded(player: models_multivideo.PlayerMultiVideo, slot: int) -> bool:
     if is_kosu_slot_for(player.position or "", slot):
         return kosu_slot_upload_complete(player, slot)
@@ -104,6 +115,8 @@ def slot_is_uploaded(player: models_multivideo.PlayerMultiVideo, slot: int) -> b
 
 
 def count_uploaded(player: models_multivideo.PlayerMultiVideo) -> int:
+    if _analysis_type(player) == "highlight_v1":
+        return 1 if player_is_complete(player) else 0
     n = 0
     for s in get_skills_for_position(player.position or ""):
         if s.get("is_kosu_slot"):
@@ -118,6 +131,9 @@ def count_uploaded(player: models_multivideo.PlayerMultiVideo) -> int:
 
 
 def player_is_complete(player: models_multivideo.PlayerMultiVideo) -> bool:
+    if _analysis_type(player) == "highlight_v1":
+        url = getattr(player, "highlight_video_url", None)
+        return bool(url and len(str(url)) > 0)
     for s in get_skills_for_position(player.position or ""):
         if not slot_is_uploaded(player, s["slot"]):
             return False
@@ -125,6 +141,8 @@ def player_is_complete(player: models_multivideo.PlayerMultiVideo) -> bool:
 
 
 def completion_percentage(player: models_multivideo.PlayerMultiVideo) -> float:
+    if _analysis_type(player) == "highlight_v1":
+        return 100.0 if player_is_complete(player) else 0.0
     from position_skills_config import get_required_upload_count
 
     required = get_required_upload_count(player.position or "")

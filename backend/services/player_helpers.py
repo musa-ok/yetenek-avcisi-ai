@@ -8,6 +8,7 @@ import models_multivideo
 from services import rating_helpers as rh
 from services.combined_rating import apply_combined_to_player_payload
 from services.report_text import strip_analysis_disclaimer
+from services.access import apply_contact_privacy, contact_statuses_for
 
 # Geriye uyumluluk
 scout_ratings_for_legacy = rh.scout_ratings_for_legacy
@@ -16,7 +17,14 @@ build_community_rating_summary = rh.build_community_rating_summary
 build_community_rating_summary_mv = rh.build_community_rating_summary_mv
 
 
-def player_to_dict(player: models.Player, db: Optional[Session] = None, current_user_id: Optional[int] = None):
+def player_to_dict(
+    player: models.Player,
+    db: Optional[Session] = None,
+    current_user_id: Optional[int] = None,
+    *,
+    viewer: Optional[models.User] = None,
+    contact_status: Optional[str] = None,
+):
     owner = player.owner
     payload = {
         "id": player.id,
@@ -25,7 +33,7 @@ def player_to_dict(player: models.Player, db: Optional[Session] = None, current_
         "age": player.age,
         "position": player.position,
         "overall_rating": player.overall_rating,
-        "phone_number": owner.phone_number if owner else None,
+        "phone_number": None,  # bkz. apply_contact_privacy
         "ai_scout_report": strip_analysis_disclaimer(player.ai_scout_report),
         "video_url": getattr(player, "video_url", None),
         "source": "legacy",
@@ -38,7 +46,9 @@ def player_to_dict(player: models.Player, db: Optional[Session] = None, current_
             ai_ovr=player.overall_rating or 0,
             community=community,
         )
-    return payload
+    return apply_contact_privacy(
+        payload, viewer=viewer, owner=owner, status=contact_status
+    )
 
 
 def build_community_rating_summary_legacy(db: Session, player_id: int, current_user_id: Optional[int] = None):
@@ -79,6 +89,9 @@ def multivideo_to_public_dict(
     p: models_multivideo.PlayerMultiVideo,
     db: Optional[Session] = None,
     current_user_id: Optional[int] = None,
+    *,
+    viewer: Optional[models.User] = None,
+    contact_status: Optional[str] = None,
 ):
     owner = getattr(p, "owner", None)
     scout_ratings = (
@@ -91,19 +104,24 @@ def multivideo_to_public_dict(
     raw_skills = [p.video_1_skill, p.video_2_skill, p.video_3_skill]
     raw_ratings = [p.video_1_rating, p.video_2_rating, p.video_3_rating]
     raw_analyses = [p.video_1_ai_analysis, p.video_2_ai_analysis, p.video_3_ai_analysis]
+    highlight_url = getattr(p, "highlight_video_url", None)
+    if highlight_url:
+        main_video_url = highlight_url
+        videos_list = [{"url": highlight_url, "skill": "Maç özeti", "slot": 1}]
+    else:
+        videos_list = [
+            {
+                "url": raw_urls[i],
+                "skill": raw_skills[i],
+                "rating": raw_ratings[i],
+                "analysis": raw_analyses[i],
+                "slot": i + 1,
+            }
+            for i in range(3)
+            if raw_urls[i]
+        ]
+        main_video_url = raw_urls[0] or raw_urls[1] or raw_urls[2]
 
-    videos_list = [
-        {
-            "url": raw_urls[i],
-            "skill": raw_skills[i],
-            "rating": raw_ratings[i],
-            "analysis": raw_analyses[i],
-            "slot": i + 1,
-        }
-        for i in range(3)
-        if raw_urls[i]
-    ]
-    main_video_url = raw_urls[0] or raw_urls[1] or raw_urls[2]
     skills = p.skill_scores or {}
 
     birth_date = None
@@ -128,7 +146,7 @@ def multivideo_to_public_dict(
         "age": p.age,
         "position": p.position,
         "overall_rating": ai_ovr,
-        "phone_number": owner.phone_number if owner else None,
+        "phone_number": None,  # bkz. apply_contact_privacy
         "profile_image_url": p.profile_image_url or (owner.profile_image_url if owner else None),
         "birth_date": birth_date,
         "city": p.city or (owner.city if owner else None),
@@ -161,6 +179,11 @@ def multivideo_to_public_dict(
         "analysis_status": p.analysis_status,
         "analysis_error": p.analysis_error,
         "discover_visible": bool(getattr(p, "discover_visible", False)),
+        "analysis_type": getattr(p, "analysis_type", None) or "slot_v1",
+        "recommended_position": getattr(p, "recommended_position", None),
+        "recommended_position_confidence": getattr(
+            p, "recommended_position_confidence", None
+        ),
         "created_at": (
             p.created_at.isoformat()
             if p.created_at and hasattr(p.created_at, "isoformat")
@@ -173,23 +196,47 @@ def multivideo_to_public_dict(
         ),
     }
     apply_combined_to_player_payload(payload, ai_ovr=ai_ovr, community=community)
-    return payload
+    return apply_contact_privacy(
+        payload, viewer=viewer, owner=owner, status=contact_status
+    )
 
 
 def resolve_player_detail(
-    db: Session, player_id: int, current_user_id: Optional[int] = None
-) -> dict:
+    db: Session,
+    player_id: int,
+    current_user_id: Optional[int] = None,
+    *,
+    viewer: Optional[models.User] = None,
+) -> Optional[dict]:
     """Legacy veya multivideo oyuncu detayı + community_rating."""
+    if viewer is not None and current_user_id is None:
+        current_user_id = viewer.id
     mv_player = (
         db.query(models_multivideo.PlayerMultiVideo)
         .filter(models_multivideo.PlayerMultiVideo.id == player_id)
         .first()
     )
     if mv_player:
-        return multivideo_to_public_dict(mv_player, db, current_user_id=current_user_id)
+        status = contact_statuses_for(db, viewer, [mv_player.user_id]).get(
+            mv_player.user_id
+        )
+        return multivideo_to_public_dict(
+            mv_player,
+            db,
+            current_user_id=current_user_id,
+            viewer=viewer,
+            contact_status=status,
+        )
 
     player = db.query(models.Player).filter(models.Player.id == player_id).first()
     if not player:
         return None
 
-    return player_to_dict(player, db, current_user_id=current_user_id)
+    status = contact_statuses_for(db, viewer, [player.user_id]).get(player.user_id)
+    return player_to_dict(
+        player,
+        db,
+        current_user_id=current_user_id,
+        viewer=viewer,
+        contact_status=status,
+    )

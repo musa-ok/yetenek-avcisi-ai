@@ -1,7 +1,7 @@
 """Yükleme dosyası: boyut, MIME ve magic-byte doğrulama."""
 from __future__ import annotations
 
-from fastapi import HTTPException
+from fastapi import HTTPException, UploadFile
 
 SCOUT_DOC_MAX_BYTES = 10 * 1024 * 1024  # 10 MB
 VIDEO_MAX_BYTES = 200 * 1024 * 1024  # 200 MB
@@ -67,3 +67,30 @@ def validate_scout_document(
         raise HTTPException(status_code=400, detail="Görsel dosyası doğrulanamadı.")
 
     return ext or kind
+
+
+_VIDEO_READ_CHUNK = 1024 * 1024  # 1 MB
+
+
+async def read_video_upload(file: UploadFile, max_bytes: int | None = None) -> bytes:
+    """
+    Videoyu parça parça okur; limit aşılınca 413 döner.
+
+    Tamamını tek seferde `file.read()` ile belleğe almak, çok büyük
+    dosyalarda API sürecini düşürebilir.
+    """
+    limit = VIDEO_MAX_BYTES if max_bytes is None else max_bytes
+    buffer = bytearray()
+    while True:
+        chunk = await file.read(_VIDEO_READ_CHUNK)
+        if not chunk:
+            break
+        buffer.extend(chunk)
+        if len(buffer) > limit:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Video en fazla {limit // (1024 * 1024)} MB olabilir.",
+            )
+    if not buffer:
+        raise HTTPException(status_code=400, detail="Video dosyası boş.")
+    return bytes(buffer)

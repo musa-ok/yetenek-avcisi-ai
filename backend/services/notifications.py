@@ -18,6 +18,9 @@ PUSH_NOTIFICATION_KINDS = frozenset(
         "scout_approved",
         "scout_rejected",
         "admin_pending_scout",
+        "contact_request",
+        "contact_approved",
+        "saved_search_match",
     }
 )
 

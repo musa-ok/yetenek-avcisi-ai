@@ -1,3 +1,4 @@
+import 'package:yetenek_avcisi/core/theme/scoutiq_theme.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,9 +7,9 @@ import '../app_theme.dart';
 import '../main.dart';
 
 // Premium Dark Theme renkleri - Ana uygulama ile uyumlu
-const Color kScaffoldDark = Color(0xFF0B0F19);
-const Color kElevatedCard = Color(0xFF151C2B);
-const Color kPitchGreen = Color(0xFF00FF87);
+const Color kScaffoldDark = Color(0xFF06090E);
+const Color kElevatedCard = Color(0xFF10161F);
+const Color kPitchGreen = Color(0xFF00E88A);
 const Color kErrorRed = Color(0xFFFF5252);
 
 /// OTP (One Time Password) Doğrulama Ekranı
@@ -427,7 +428,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                 (route) => false, // Tüm geçmişi temizle
               );
             },
-            child: const Text('Çık ve İptal Et', style: TextStyle(color: Colors.red)),
+            child: const Text('Çık ve İptal Et', style: TextStyle(color: ScoutiqColors.error)),
           ),
         ],
       ),

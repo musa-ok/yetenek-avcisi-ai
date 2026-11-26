@@ -34,6 +34,13 @@ _MULTIVIDEO_COLUMNS = {
     "kosu_video_flat_url": "VARCHAR",
     "kosu_video_uphill_url": "VARCHAR",
     "kosu_videos_by_slot": "JSON",
+    # highlight_v1 — Postgres için bkz. alembic b9c5d3e2f006
+    "analysis_type": "VARCHAR(32) NOT NULL DEFAULT 'slot_v1'",
+    "highlight_video_url": "VARCHAR",
+    "recommended_position": "VARCHAR",
+    "recommended_position_confidence": "INTEGER",
+    "position_rationale": "TEXT",
+    "position_source": "VARCHAR(32)",
 }
 
 

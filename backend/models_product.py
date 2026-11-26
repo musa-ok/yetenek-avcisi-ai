@@ -78,3 +78,70 @@ class AppNotification(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     user = relationship("User", foreign_keys=[user_id])
+
+
+class ContactRequest(Base):
+    """Scout → oyuncu iletişim isteği. Telefon numarası yalnızca onaydan sonra açılır."""
+
+    __tablename__ = "contact_requests"
+    __table_args__ = (
+        UniqueConstraint("scout_id", "player_user_id", name="uq_contact_request_pair"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    scout_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    player_user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    # İsteğin gönderildiği analiz oturumu (bilgi amaçlı).
+    player_id = Column(Integer, nullable=True)
+    message = Column(Text, nullable=True)
+    status = Column(String(20), nullable=False, default="pending", index=True)  # pending | approved | declined | withdrawn
+    # 18 yaş altı oyuncularda onay, velinin bilgisi dahilinde verildiğini beyan eder.
+    guardian_confirmed = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    responded_at = Column(DateTime(timezone=True), nullable=True)
+
+    scout = relationship("User", foreign_keys=[scout_id])
+    player_user = relationship("User", foreign_keys=[player_user_id])
+
+
+class ProfileView(Base):
+    """Scout'un oyuncu profilini görüntülemesi (gün başına tek kayıt)."""
+
+    __tablename__ = "profile_views"
+    __table_args__ = (
+        UniqueConstraint("viewer_id", "player_user_id", "view_date", name="uq_profile_view_day"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    viewer_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    player_user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    player_id = Column(Integer, nullable=True)
+    view_date = Column(String(10), nullable=False)  # YYYY-MM-DD (UTC)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class SavedSearch(Base):
+    """Scout'un kayıtlı keşif filtresi; uyan yeni oyuncuda bildirim gider."""
+
+    __tablename__ = "saved_searches"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(80), nullable=False)
+    filters_json = Column(Text, nullable=False, default="{}")
+    notify = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class SavedSearchHit(Base):
+    """Aynı oyuncu için aynı aramadan ikinci bildirim gitmesin."""
+
+    __tablename__ = "saved_search_hits"
+    __table_args__ = (
+        UniqueConstraint("search_id", "player_user_id", name="uq_saved_search_hit"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    search_id = Column(Integer, ForeignKey("saved_searches.id", ondelete="CASCADE"), nullable=False, index=True)
+    player_user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

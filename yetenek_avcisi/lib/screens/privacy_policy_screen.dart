@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 // Premium Dark Theme renkleri - Ana uygulama ile uyumlu
-const Color kScaffoldDark = Color(0xFF0B0F19);
-const Color kElevatedCard = Color(0xFF151C2B);
-const Color _kPrivacyGreen = Color(0xFF00FF87);
+const Color kScaffoldDark = Color(0xFF06090E);
+const Color kElevatedCard = Color(0xFF10161F);
+const Color _kPrivacyGreen = Color(0xFF00E88A);
 
 class PrivacyPolicyScreen extends StatelessWidget {
   const PrivacyPolicyScreen({super.key});

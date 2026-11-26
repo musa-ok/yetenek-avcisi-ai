@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
-const _card = Color(0xFF151C2B);
+const _card = Color(0xFF10161F);
 const _bone = Color(0x14FFFFFF);
 const _shimmerHighlight = Color(0x33FFFFFF);
 
@@ -147,7 +147,7 @@ class PlayerHomeMergedStatsSkeleton extends StatelessWidget {
                   (_) => Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0B0F19),
+                      color: const Color(0xFF06090E),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: Colors.white10),
                     ),

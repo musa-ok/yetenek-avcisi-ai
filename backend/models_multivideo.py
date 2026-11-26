@@ -83,6 +83,14 @@ class PlayerMultiVideo(Base):
     # Keşfet vitrini: kullanıcı+mevki başına yalnızca en güncel tamamlanmış analiz True
     discover_visible = Column(Boolean, nullable=False, default=False, index=True)
 
+    # highlight_v1 (yeni) | slot_v1 (arşiv)
+    analysis_type = Column(String(32), nullable=False, default="highlight_v1", index=True)
+    highlight_video_url = Column(String, nullable=True)
+    recommended_position = Column(String, nullable=True)
+    recommended_position_confidence = Column(Integer, nullable=True)
+    position_rationale = Column(Text, nullable=True)
+    position_source = Column(String(32), nullable=True)  # ai | user_confirmed
+
     owner = relationship("User", back_populates="multivideo_profiles")
     
     @property
@@ -110,28 +118,55 @@ class PlayerMultiVideo(Base):
         return mvs.get_slot_video_info(self, slot)
     
     def to_dict(self):
-        video_entries = [self.get_video_info(s) for s in (1, 2, 3)]
+        analysis_type = self.analysis_type or "slot_v1"
+        is_highlight = analysis_type.startswith("highlight")
+        if is_highlight:
+            video_entries = [
+                {
+                    "slot": 1,
+                    "skill": "Maç özeti",
+                    "url": self.highlight_video_url,
+                    "is_kosu_slot": False,
+                    "is_uploaded": bool(self.highlight_video_url),
+                }
+            ]
+            required_count = 1
+            kosu_slots: list[int] = []
+            uses_sprint = False
+        else:
+            video_entries = [self.get_video_info(s) for s in (1, 2, 3)]
+            required_count = get_required_upload_count(self.position or "")
+            kosu_slots = get_kosu_slot_numbers(self.position or "")
+            uses_sprint = position_has_kosu_slot(self.position or "")
+
         ovr = self.overall_rating or 50
         ss = ensure_fifa_six_in_skill_scores(self.skill_scores or {}, ovr)
+        display_position = self.position or self.recommended_position or ""
         return {
             "id": self.id,
             "user_id": self.user_id,
             "name": self.name,
             "age": self.age,
-            "position": self.position,
+            "position": display_position,
             "position_code": self.position_code,
             "overall_rating": self.overall_rating,
             "average_rating": self.average_rating,
             "completion_percentage": self.completion_percentage,
             "is_complete": self.is_complete,
-            "required_video_count": get_required_upload_count(self.position or ""),
-            "kosu_slots": get_kosu_slot_numbers(self.position or ""),
-            "kosu_videos_by_slot": mvs._kosu_map(self),
-            "uses_sprint_protocol": position_has_kosu_slot(self.position or ""),
+            "required_video_count": required_count,
+            "kosu_slots": kosu_slots,
+            "kosu_videos_by_slot": mvs._kosu_map(self) if not is_highlight else {},
+            "uses_sprint_protocol": uses_sprint,
             "videos": video_entries,
             "skill_scores": ss,
             "slot_breakdown": ss.get("slot_breakdown") or [],
             "analysis_version": ss.get("analysis_version"),
+            "analysis_type": analysis_type,
+            "highlight_video_url": self.highlight_video_url,
+            "recommended_position": self.recommended_position,
+            "recommended_position_confidence": self.recommended_position_confidence,
+            "position_rationale": self.position_rationale,
+            "position_source": self.position_source,
             "ai_summary_report": self.ai_summary_report,
             "ai_strengths": self.ai_strengths or [],
             "ai_improvements": self.ai_improvements or [],

@@ -1,10 +1,11 @@
+import 'package:yetenek_avcisi/core/theme/scoutiq_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../app_services.dart';
  
-const Color _kScaffoldDark = Color(0xFF0B0F19);
-const Color _kElevatedCard = Color(0xFF151C2B);
-const Color _kPitchGreen = Color(0xFF00FF87);
+const Color _kScaffoldDark = Color(0xFF06090E);
+const Color _kElevatedCard = Color(0xFF10161F);
+const Color _kPitchGreen = Color(0xFF00E88A);
  
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -119,7 +120,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 const SizedBox(height: 12),
                 Text(
                   _error!,
-                  style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+                  style: const TextStyle(color: ScoutiqColors.error, fontSize: 13),
                 ),
               ],
               const SizedBox(height: 24),
@@ -352,7 +353,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               const SizedBox(height: 12),
               Text(
                 _error!,
-                style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+                style: const TextStyle(color: ScoutiqColors.error, fontSize: 13),
               ),
             ],
             if (_successMessage != null) ...[

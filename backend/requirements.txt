@@ -27,8 +27,7 @@ requests==2.32.5
 httpx==0.28.1
 
 # AI / ML
-google-generativeai==0.8.6
-openai==2.36.0
+google-genai==3.3.0
 
 # Cloud Storage
 boto3==1.42.97
@@ -40,6 +39,11 @@ numpy==2.0.2
 
 # Email
 # (built-in smtplib used)
+
+# Cache / rate limit (REDIS_URL yoksa bellek içi çalışır)
+redis==8.1.0
+# Analiz kuyruğu (ANALYSIS_QUEUE=redis ile etkin)
+rq==3.0.0
 
 # Environment
 python-dotenv==1.2.1

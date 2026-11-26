@@ -148,6 +148,8 @@ class PlayerListItem {
     required this.overallRating,
     this.profileImageUrl,
     this.phoneNumber,
+    this.contactStatus,
+    this.moments = const [],
     this.aiScoutReport,
     this.videoUrl,
     this.source = 'legacy',
@@ -176,6 +178,7 @@ class PlayerListItem {
     this.communityOvr,
     this.combinedOvr,
     this.scoutCountForRating = 0,
+    this.recommendedPosition,
   });
 
   final int id;
@@ -186,6 +189,12 @@ class PlayerListItem {
   final int overallRating;
   final String? profileImageUrl;
   final String? phoneNumber;
+
+  /// Scout'un bu oyuncuya isteği: none | pending | approved | declined (yoksa null).
+  final String? contactStatus;
+
+  /// Videodaki öne çıkan anlar.
+  final List<AnalysisMoment> moments;
   final String? aiScoutReport;
   final String? videoUrl;
   final String source;
@@ -214,6 +223,7 @@ class PlayerListItem {
   final int? communityOvr;
   final int? combinedOvr;
   final int scoutCountForRating;
+  final String? recommendedPosition;
 
   /// Scout + AI birleşik OVR (rozet, Keşfet listesi).
   int get scoutInfluencedOvr => combinedOvr ?? overallRating;
@@ -233,6 +243,8 @@ class PlayerListItem {
     String? preferredFoot,
     int? heightCm,
     int? weightKg,
+    String? contactStatus,
+    String? phoneNumber,
   }) {
     return PlayerListItem(
       id: id,
@@ -242,7 +254,9 @@ class PlayerListItem {
       position: position ?? this.position,
       overallRating: overallRating ?? this.overallRating,
       profileImageUrl: profileImageUrl ?? this.profileImageUrl,
-      phoneNumber: phoneNumber,
+      phoneNumber: phoneNumber ?? this.phoneNumber,
+      contactStatus: contactStatus ?? this.contactStatus,
+      moments: moments,
       aiScoutReport: aiScoutReport,
       videoUrl: videoUrl,
       source: source,
@@ -333,6 +347,10 @@ class PlayerListItem {
       heightCm: _readOptionalInt(m, 'height_cm', 'heightCm'),
       weightKg: _readOptionalInt(m, 'weight_kg', 'weightKg'),
       rising7d: m['rising_7d'] == true,
+      contactStatus: _readOptionalString(m, 'contact_status'),
+      moments: AnalysisMoment.listFrom(
+        m['skill_scores'] is Map ? (m['skill_scores'] as Map)['moments'] : null,
+      ),
       ovrDelta: _readOptionalInt(m, 'ovr_delta', 'ovrDelta'),
       pac: readSkill(const ['pac', 'pace']),
       sho: readSkill(const ['sho', 'shooting']),
@@ -354,6 +372,11 @@ class PlayerListItem {
       communityOvr: _readCombinedInt(m, const ['community_ovr', 'communityOvr']),
       combinedOvr: _readCombinedInt(m, const ['combined_ovr', 'combinedOvr']),
       scoutCountForRating: _readScoutCountForRating(m),
+      recommendedPosition: _readOptionalString(
+        m,
+        'recommended_position',
+        'recommendedPosition',
+      ),
     );
   }
 
@@ -495,6 +518,45 @@ class ShortlistItemEntry {
   }
 }
 
+/// Analiz videosunda zaman damgalı öne çıkan an.
+class AnalysisMoment {
+  const AnalysisMoment({required this.timeSec, required this.label, this.attribute});
+
+  final int timeSec;
+  final String label;
+
+  /// pace | finishing | passing | dribbling | defending | strength
+  final String? attribute;
+
+  Duration get position => Duration(seconds: timeSec);
+
+  /// "1:05"
+  String get timeLabel {
+    final m = timeSec ~/ 60;
+    final sec = (timeSec % 60).toString().padLeft(2, '0');
+    return '$m:$sec';
+  }
+
+  static List<AnalysisMoment> listFrom(Object? raw) {
+    if (raw is! List) return const [];
+    final out = <AnalysisMoment>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final t = item['time_sec'];
+      final sec = t is num ? t.toInt() : int.tryParse('$t');
+      final label = '${item['label'] ?? ''}'.trim();
+      if (sec == null || sec < 0 || label.isEmpty) continue;
+      out.add(AnalysisMoment(
+        timeSec: sec,
+        label: label,
+        attribute: item['attribute'] as String?,
+      ));
+    }
+    out.sort((a, b) => a.timeSec.compareTo(b.timeSec));
+    return out;
+  }
+}
+
 class AppNotificationItem {
   const AppNotificationItem({
     required this.id,
@@ -503,6 +565,7 @@ class AppNotificationItem {
     this.body,
     this.read = false,
     this.createdAt,
+    this.payload = const {},
   });
 
   final int id;
@@ -511,8 +574,16 @@ class AppNotificationItem {
   final String? body;
   final bool read;
   final String? createdAt;
+  final Map<String, dynamic> payload;
+
+  /// Bildirimin ilgili olduğu oyuncu (varsa).
+  int? get playerId {
+    final v = payload['player_id'];
+    return v is int ? v : int.tryParse('${v ?? ''}');
+  }
 
   factory AppNotificationItem.fromJson(Map<String, dynamic> m) {
+    final rawPayload = m['payload'];
     return AppNotificationItem(
       id: m['id'] is int ? m['id'] as int : int.parse('${m['id']}'),
       kind: '${m['kind'] ?? ''}',
@@ -520,6 +591,9 @@ class AppNotificationItem {
       body: m['body']?.toString(),
       read: m['read'] == true,
       createdAt: m['created_at']?.toString(),
+      payload: rawPayload is Map
+          ? Map<String, dynamic>.from(rawPayload)
+          : const <String, dynamic>{},
     );
   }
 }

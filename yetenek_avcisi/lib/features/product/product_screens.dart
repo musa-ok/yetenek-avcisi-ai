@@ -1,11 +1,15 @@
+import 'package:yetenek_avcisi/main.dart' show PlayerDetailScreen;
+import 'package:yetenek_avcisi/screens/contact/contact_flow.dart';
+import 'package:yetenek_avcisi/widgets/design/scoutiq_ui.dart';
+import 'package:yetenek_avcisi/core/theme/scoutiq_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:yetenek_avcisi/core/constants/app_constants.dart';
 import 'package:yetenek_avcisi/core/utils/profile_formatters.dart';
 import 'package:yetenek_avcisi/app_services.dart';
 
-const _card = Color(0xFF151C2B);
-const _green = Color(0xFF00FF87);
+const _card = Color(0xFF10161F);
+const _green = Color(0xFF00E88A);
 
 class ScoutNotesSection extends StatefulWidget {
   const ScoutNotesSection({
@@ -119,7 +123,7 @@ class _ScoutNotesSectionState extends State<ScoutNotesSection> {
                               const Spacer(),
                               if (n.isMine)
                                 IconButton(
-                                  icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
+                                  icon: const Icon(Icons.delete_outline, size: 18, color: ScoutiqColors.error),
                                   onPressed: () async {
                                     try {
                                       await BackendApi.deletePlayerNote(n.id);
@@ -313,10 +317,10 @@ class _ShortlistScreenState extends State<ShortlistScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0F19),
+      backgroundColor: const Color(0xFF06090E),
       appBar: AppBar(
         title: const Text('Favorilerim'),
-        backgroundColor: const Color(0xFF0B0F19),
+        backgroundColor: const Color(0xFF06090E),
       ),
       body: RefreshIndicator(
         color: _green,
@@ -332,7 +336,7 @@ class _ShortlistScreenState extends State<ShortlistScreen> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.all(24),
-                    child: Text('${snap.error}', style: const TextStyle(color: Colors.redAccent)),
+                    child: Text('${snap.error}', style: const TextStyle(color: ScoutiqColors.error)),
                   ),
                 ],
               );
@@ -386,7 +390,7 @@ class _ShortlistScreenState extends State<ShortlistScreen> {
                                 : null,
                             onTap: p != null ? () => widget.onOpenPlayer?.call(p) : null,
                             trailing: IconButton(
-                              icon: const Icon(Icons.remove_circle_outline, color: Colors.redAccent),
+                              icon: const Icon(Icons.remove_circle_outline, color: ScoutiqColors.error),
                               onPressed: () async {
                                 try {
                                   await BackendApi.removeFromShortlist(
@@ -442,14 +446,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     switch (kind) {
       case 'rating':
       case 'rating_updated':
-        return Icons.star;
+        return Icons.star_rounded;
       case 'analysis_done':
       case 'shortlist_analysis':
-        return Icons.analytics;
+        return Icons.insights_rounded;
       case 'analysis_failed':
         return Icons.error_outline;
       case 'ovr_changed':
-        return Icons.trending_up;
+        return Icons.trending_up_rounded;
       case 'videos_ready':
         return Icons.video_library_outlined;
       case 'quota_exhausted':
@@ -459,62 +463,185 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         return Icons.note_alt_outlined;
       case 'scout_approved':
       case 'scout_document_received':
-        return Icons.verified;
+        return Icons.verified_outlined;
       case 'scout_rejected':
         return Icons.cancel_outlined;
       case 'shortlist_added':
         return Icons.bookmark_add_outlined;
+      case 'contact_request':
+      case 'contact_approved':
+      case 'contact_declined':
+        return Icons.mark_email_unread_outlined;
+      case 'saved_search_match':
+        return Icons.person_search_rounded;
       case 'security_password_changed':
       case 'security_new_login':
-        return Icons.security;
+        return Icons.shield_outlined;
       case 'admin_pending_scout':
         return Icons.admin_panel_settings_outlined;
       default:
-        return Icons.notifications;
+        return Icons.notifications_none_rounded;
+    }
+  }
+
+  /// Bildirimin ilgili olduğu ekranı açar.
+  Future<void> _openTarget(BuildContext context, AppNotificationItem n) async {
+    Widget? page;
+    switch (n.kind) {
+      case 'contact_request':
+        page = const ContactRequestsScreen(incoming: true);
+      case 'contact_approved':
+      case 'contact_declined':
+        page = const ContactRequestsScreen(incoming: false);
+      case 'saved_search_match':
+        final id = n.playerId;
+        if (id == null) return;
+        try {
+          final detail = await BackendApi.fetchPlayerDetail(id);
+          page = PlayerDetailScreen(player: detail.player);
+        } catch (_) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Oyuncu profili artık yayında değil.')),
+            );
+          }
+          return;
+        }
+    }
+    if (page == null || !context.mounted) return;
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => page!));
+  }
+
+  Color _colorFor(String kind) {
+    switch (kind) {
+      case 'analysis_failed':
+      case 'scout_rejected':
+        return ScoutiqColors.error;
+      case 'quota_exhausted':
+      case 'quota_warning':
+      case 'security_password_changed':
+      case 'security_new_login':
+        return ScoutiqColors.warning;
+      case 'rating':
+      case 'rating_updated':
+        return ScoutiqColors.gold;
+      case 'scout_note':
+      case 'shortlist_added':
+      case 'saved_search_match':
+        return ScoutiqColors.secondary;
+      case 'contact_request':
+      case 'contact_approved':
+        return ScoutiqColors.primary;
+      default:
+        return ScoutiqColors.primary;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0F19),
-      appBar: AppBar(
-        title: const Text('Bildirimler'),
-        backgroundColor: const Color(0xFF0B0F19),
-      ),
+      appBar: AppBar(titleSpacing: 0, title: const Text('Bildirimler')),
       body: RefreshIndicator(
-        color: _green,
+        color: ScoutiqColors.primary,
+        backgroundColor: ScoutiqColors.surfaceLight,
         onRefresh: _reload,
         child: FutureBuilder<List<AppNotificationItem>>(
           future: _future,
           builder: (context, snap) {
             if (snap.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator(color: _green));
+              return const Center(child: CircularProgressIndicator());
             }
             final items = snap.data ?? [];
             if (items.isEmpty) {
               return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 children: const [
-                  SizedBox(height: 80),
-                  Center(child: Text('Bildirim yok', style: TextStyle(color: Colors.white54))),
+                  SizedBox(height: 120),
+                  ScoutiqEmptyState(
+                    icon: Icons.notifications_none_rounded,
+                    title: 'Bildirim yok',
+                    message: 'Analiz, puan ve scout hareketleri burada görünür.',
+                  ),
                 ],
               );
             }
-            return ListView.builder(
-              padding: const EdgeInsets.all(12),
+            return ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
               itemCount: items.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (context, i) {
                 final n = items[i];
-                return ListTile(
-                  leading: Icon(_iconFor(n.kind), color: n.read ? Colors.white38 : _green),
-                  title: Text(n.title, style: TextStyle(color: n.read ? Colors.white54 : Colors.white)),
-                  subtitle: n.body == null ? null : Text(n.body!, style: const TextStyle(color: Colors.white38)),
+                final color =
+                    n.read ? ScoutiqColors.textMuted : _colorFor(n.kind);
+                return ScoutiqCard(
+                  radius: 18,
+                  padding: const EdgeInsets.all(14),
+                  color: n.read ? ScoutiqColors.backgroundElevated : null,
                   onTap: () async {
                     if (!n.read) {
                       await BackendApi.markNotificationRead(n.id);
                       _reload();
                     }
+                    if (context.mounted) await _openTarget(context, n);
                   },
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.13),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: Icon(_iconFor(n.kind), color: color, size: 20),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              n.title,
+                              style: ScoutiqText.title(
+                                size: 14.5,
+                                color: n.read
+                                    ? ScoutiqColors.textSecondary
+                                    : ScoutiqColors.textPrimary,
+                              ),
+                            ),
+                            if (n.body != null && n.body!.trim().isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                n.body!,
+                                style: ScoutiqText.body(
+                                  size: 13,
+                                  color: n.read
+                                      ? ScoutiqColors.textMuted
+                                      : ScoutiqColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (!n.read)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 8, top: 4),
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: ScoutiqColors.primary,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 );
               },
             );

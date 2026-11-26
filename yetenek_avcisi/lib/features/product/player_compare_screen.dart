@@ -1,11 +1,12 @@
-import 'package:fl_chart/fl_chart.dart';
+import 'package:yetenek_avcisi/widgets/design/scoutiq_ui.dart';
+import 'package:yetenek_avcisi/core/theme/scoutiq_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:yetenek_avcisi/app_services.dart';
 import 'package:yetenek_avcisi/core/utils/fifa_six_stats.dart';
 import 'package:yetenek_avcisi/services/multi_upload_service.dart';
 
-const _card = Color(0xFF151C2B);
-const _green = Color(0xFF00FF87);
+const _card = Color(0xFF10161F);
+const _green = Color(0xFF00E88A);
 
 class PlayerCompareScreen extends StatefulWidget {
   const PlayerCompareScreen({
@@ -204,7 +205,7 @@ class _PlayerCompareScreenState extends State<PlayerCompareScreen> {
     ];
     final picked = await showModalBottomSheet<PlayerListItem>(
       context: context,
-      backgroundColor: const Color(0xFF101828),
+      backgroundColor: const Color(0xFF10161F),
       builder: (ctx) {
         String query = '';
         String selectedPosition = 'Tümü';
@@ -257,7 +258,7 @@ class _PlayerCompareScreenState extends State<PlayerCompareScreen> {
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
                       value: selectedPosition,
-                      dropdownColor: const Color(0xFF101828),
+                      dropdownColor: const Color(0xFF10161F),
                       style: const TextStyle(color: Colors.white),
                       decoration: InputDecoration(
                         labelText: 'Mevki',
@@ -418,123 +419,200 @@ class _PlayerCompareScreenState extends State<PlayerCompareScreen> {
     };
   }
 
+  static const _keys = ['PAC', 'SHO', 'PAS', 'DRI', 'DEF', 'PHY'];
+  static const _labels = ['Hız', 'Şut', 'Pas', 'Dripling', 'Savunma', 'Fizik'];
+  static const _short = ['HIZ', 'ŞUT', 'PAS', 'DRİ', 'SAV', 'FİZ'];
+  static const _colorA = ScoutiqColors.primary;
+  static const _colorB = ScoutiqColors.warning;
+
   @override
   Widget build(BuildContext context) {
     final sideA = _data?['player_a'] as Map<String, dynamic>?;
     final sideB = _data?['player_b'] as Map<String, dynamic>?;
     final skillsA = _skills(sideA);
     final skillsB = _skills(sideB);
+    final ready = !_loading && _a != null && _b != null;
+    final comparable =
+        ready && _hasComparableSkills(skillsA) && _hasComparableSkills(skillsB);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0F19),
-      appBar: AppBar(
-        title: const Text('Karşılaştır'),
-        backgroundColor: const Color(0xFF0B0F19),
-      ),
+      appBar: AppBar(titleSpacing: 0, title: const Text('Karşılaştır')),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: () => _pickFor(sideA: true),
-                  child: _playerChip(
-                    _a?.name ?? 'Oyuncu seç',
-                    _a == null ? 'Mevki • AI OVR • Tarih' : _metaLine(_a!),
-                    _green,
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _sideCard(
+                    player: _a,
+                    color: _colorA,
+                    onTap: () => _pickFor(sideA: true),
                   ),
                 ),
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8),
-                child: Text('VS', style: TextStyle(color: Colors.white54, fontWeight: FontWeight.bold)),
-              ),
-              Expanded(
-                child: InkWell(
-                  onTap: () => _pickFor(sideA: false),
-                  child: _playerChip(
-                    _b?.name ?? 'Oyuncu seç',
-                    _b == null ? 'Mevki • AI OVR • Tarih' : _metaLine(_b!),
-                    Colors.orangeAccent,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Center(
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: ScoutiqColors.surfaceLight,
+                        border: Border.all(color: ScoutiqColors.border),
+                      ),
+                      child: Text('VS', style: ScoutiqText.numeric(size: 14, color: ScoutiqColors.textSecondary)),
+                    ),
                   ),
                 ),
-              ),
-            ],
+                Expanded(
+                  child: _sideCard(
+                    player: _b,
+                    color: _colorB,
+                    onTap: () => _pickFor(sideA: false),
+                  ),
+                ),
+              ],
+            ),
           ),
           if (_loadingCandidates)
             const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: LinearProgressIndicator(color: _green, minHeight: 2),
+              padding: EdgeInsets.only(top: 10),
+              child: LinearProgressIndicator(minHeight: 2),
             ),
           const SizedBox(height: 20),
-          if (_loading) const Center(child: CircularProgressIndicator(color: _green)),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.only(top: 40),
+              child: Center(child: CircularProgressIndicator()),
+            ),
           if (_error != null)
-            Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+            Text(_error!, style: ScoutiqText.body(size: 13.5, color: ScoutiqColors.error)),
           if ((_a == null || _b == null) && !_loading)
-            Padding(
-              padding: const EdgeInsets.only(top: 24),
-              child: Text(
-                _a == null && _b == null
-                    ? 'Karşılaştırmak için sol veya sağ taraftan bir analiz seçin.'
-                    : 'Karşılaştırmak için ${_a == null ? 'sol' : 'sağ'} taraftan bir analiz seçin.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.55),
-                  fontSize: 14,
-                ),
+            ScoutiqEmptyState(
+              icon: Icons.compare_arrows_rounded,
+              title: _a == null && _b == null
+                  ? 'İki analiz seç'
+                  : '${_a == null ? 'Sol' : 'Sağ'} tarafı seç',
+              message: 'Kartlara dokunarak oyuncu ya da kendi analizlerinden birini seç.',
+            ),
+          if (comparable) ...[
+            ScoutiqCard(
+              padding: const EdgeInsets.fromLTRB(12, 18, 12, 16),
+              child: Column(
+                children: [
+                  Center(
+                    child: StatRadar(
+                      size: 240,
+                      color: _colorA,
+                      compareColor: _colorB,
+                      stats: [
+                        for (var i = 0; i < _keys.length; i++)
+                          (label: _short[i], value: skillsA[_keys[i]]),
+                      ],
+                      compare: [for (final k in _keys) skillsB[k]],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _legend(_a!.name, _colorA),
+                      const SizedBox(width: 18),
+                      _legend(_b!.name, _colorB),
+                    ],
+                  ),
+                ],
               ),
             ),
-          if (!_loading &&
-              _a != null &&
-              _b != null &&
-              _hasComparableSkills(skillsA) &&
-              _hasComparableSkills(skillsB)) ...[
-            SizedBox(
-              height: 280,
-              child: RadarChart(
-                RadarChartData(
-                  radarBackgroundColor: Colors.transparent,
-                  tickCount: 4,
-                  ticksTextStyle: const TextStyle(color: Colors.white38, fontSize: 10),
-                  radarBorderData: const BorderSide(color: Colors.white24),
-                  gridBorderData: const BorderSide(color: Colors.white12),
-                  titleTextStyle: const TextStyle(color: Colors.white70, fontSize: 12),
-                  getTitle: (index, angle) {
-                    const labels = ['PAC', 'SHO', 'PAS', 'DRI', 'DEF', 'PHY'];
-                    return RadarChartTitle(text: labels[index]);
-                  },
-                  dataSets: [
-                    RadarDataSet(
-                      fillColor: _green.withValues(alpha: 0.25),
-                      borderColor: _green,
-                      entryRadius: 2,
-                      dataEntries: ['PAC', 'SHO', 'PAS', 'DRI', 'DEF', 'PHY']
-                          .map((k) => RadarEntry(value: (skillsA[k] ?? 0).toDouble()))
-                          .toList(),
-                    ),
-                    RadarDataSet(
-                      fillColor: Colors.orangeAccent.withValues(alpha: 0.2),
-                      borderColor: Colors.orangeAccent,
-                      entryRadius: 2,
-                      dataEntries: ['PAC', 'SHO', 'PAS', 'DRI', 'DEF', 'PHY']
-                          .map((k) => RadarEntry(value: (skillsB[k] ?? 0).toDouble()))
-                          .toList(),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             _metricTable(skillsA, skillsB),
-          ] else if (!_loading && _a != null && _b != null) ...[
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: _ovrOnlyCompareCard(sideA, sideB),
-            ),
+          ] else if (ready) ...[
+            _ovrOnlyCompareCard(sideA, sideB),
           ],
         ],
       ),
+    );
+  }
+
+  Widget _legend(String name, Color color) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 120),
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ScoutiqText.label(size: 12.5, color: ScoutiqColors.textSecondary),
+            ),
+          ),
+        ],
+      );
+
+  Widget _sideCard({
+    required PlayerListItem? player,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    final p = player;
+    return ScoutiqCard(
+      onTap: onTap,
+      radius: 20,
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+      borderColor: p == null ? ScoutiqColors.border : color.withValues(alpha: 0.45),
+      child: p == null
+          ? Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: color.withValues(alpha: 0.12),
+                  ),
+                  child: Icon(Icons.add_rounded, color: color),
+                ),
+                const SizedBox(height: 10),
+                Text('Oyuncu seç', style: ScoutiqText.title(size: 14, color: color)),
+              ],
+            )
+          : Column(
+              children: [
+                ScoutiqAvatar(name: p.name, imageUrl: p.profileImageUrl, size: 46),
+                const SizedBox(height: 8),
+                Text(
+                  p.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: ScoutiqText.title(size: 14),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${p.position} · ${_fmtDate(p)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: ScoutiqText.body(size: 11.5),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${p.fifaCardOvr}',
+                  style: ScoutiqText.numeric(size: 30, color: color),
+                ),
+              ],
+            ),
     );
   }
 
@@ -542,134 +620,111 @@ class _PlayerCompareScreenState extends State<PlayerCompareScreen> {
     Map<String, dynamic>? sideA,
     Map<String, dynamic>? sideB,
   ) {
-    final ovrA = sideA?['ovr'];
-    final ovrB = sideB?['ovr'];
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white12),
-      ),
+    final ovrA = sideA?['overall_rating'] ?? sideA?['ovr'] ?? _a?.fifaCardOvr;
+    final ovrB = sideB?['overall_rating'] ?? sideB?['ovr'] ?? _b?.fifaCardOvr;
+    return ScoutiqCard(
       child: Column(
         children: [
-          const Text(
-            'AI OVR',
-            style: TextStyle(
-              color: Colors.white70,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 12),
+          Text('Genel puan', style: ScoutiqText.body(size: 13)),
+          const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              Text(
-                '$ovrA',
-                style: const TextStyle(
-                  color: _green,
-                  fontSize: 32,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const Text(
-                'vs',
-                style: TextStyle(color: Colors.white38),
-              ),
-              Text(
-                '$ovrB',
-                style: const TextStyle(
-                  color: Colors.orangeAccent,
-                  fontSize: 32,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+              Text('$ovrA', style: ScoutiqText.numeric(size: 40, color: _colorA)),
+              Text('vs', style: ScoutiqText.body(size: 14)),
+              Text('$ovrB', style: ScoutiqText.numeric(size: 40, color: _colorB)),
             ],
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Alt beceri verisi bu kayıtlar için henüz yok; yalnızca OVR karşılaştırıldı.',
+          Text(
+            'Bu analizlerde özellik puanları yok; yalnızca genel puan karşılaştırıldı.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.35),
+            style: ScoutiqText.body(size: 12.5, color: ScoutiqColors.textMuted),
           ),
         ],
       ),
     );
   }
 
-  Widget _playerChip(String label, String meta, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-      decoration: BoxDecoration(
-        color: _card,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: color, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            meta,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white54, fontSize: 11),
-          ),
-        ],
-      ),
-    );
-  }
-
+  /// Her özellik için iki oyuncunun çubuğu; üstün olan taraf vurgulanır.
   Widget _metricTable(Map<String, int?> a, Map<String, int?> b) {
+    return ScoutiqCard(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Column(
+        children: [
+          for (var i = 0; i < _keys.length; i++)
+            _metricRow(_labels[i], a[_keys[i]], b[_keys[i]], last: i == _keys.length - 1),
+        ],
+      ),
+    );
+  }
+
+  Widget _metricRow(String label, int? va, int? vb, {required bool last}) {
+    final aWins = (va ?? 0) > (vb ?? 0);
+    final bWins = (vb ?? 0) > (va ?? 0);
+    Widget bar(int? v, Color c, {required bool alignRight, required bool winner}) {
+      final f = ((v ?? 0) / 99).clamp(0.0, 1.0);
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(99),
+        child: SizedBox(
+          height: 6,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const ColoredBox(color: ScoutiqColors.surfaceLight),
+              FractionallySizedBox(
+                alignment: alignRight ? Alignment.centerRight : Alignment.centerLeft,
+                widthFactor: f,
+                child: ColoredBox(color: winner ? c : c.withValues(alpha: 0.45)),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    Text value(int? v, Color c, bool winner) => Text(
+          v == null ? '—' : '$v',
+          style: ScoutiqText.numeric(
+            size: 20,
+            color: v == null
+                ? ScoutiqColors.textMuted
+                : (winner ? c : ScoutiqColors.textPrimary),
+          ),
+        );
+
     return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        color: _card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white12),
+        border: last ? null : const Border(bottom: BorderSide(color: ScoutiqColors.border)),
       ),
       child: Column(
-        children: ['PAC', 'SHO', 'PAS', 'DRI', 'DEF', 'PHY'].map((k) {
-          final va = a[k];
-          final vb = b[k];
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 36,
-                  child: Text(
-                    va != null ? '$va' : '–',
-                    style: TextStyle(
-                      color: va != null ? _green : Colors.white38,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+        children: [
+          Row(
+            children: [
+              SizedBox(width: 40, child: value(va, _colorA, aWins)),
+              Expanded(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: ScoutiqText.label(size: 12.5, color: ScoutiqColors.textSecondary),
                 ),
-                Expanded(child: Text(k, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))),
-                SizedBox(
-                  width: 36,
-                  child: Text(
-                    vb != null ? '$vb' : '–',
-                    textAlign: TextAlign.end,
-                    style: TextStyle(
-                      color: vb != null ? Colors.orangeAccent : Colors.white38,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        }).toList(),
+              ),
+              SizedBox(
+                width: 40,
+                child: Align(alignment: Alignment.centerRight, child: value(vb, _colorB, bWins)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(child: bar(va, _colorA, alignRight: true, winner: aWins)),
+              const SizedBox(width: 6),
+              Expanded(child: bar(vb, _colorB, alignRight: false, winner: bWins)),
+            ],
+          ),
+        ],
       ),
     );
   }

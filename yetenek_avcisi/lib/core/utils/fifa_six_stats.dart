@@ -197,18 +197,31 @@ List<Map<String, dynamic>> _breakdownFrom(Map<String, dynamic> ss) {
 }
 
 extension MultiVideoPlayerFifaSix on MultiVideoPlayer {
-  FifaSixStats get fifaSix => resolveFifaSixStats(
-        overallRating: overallRating,
-        pace: pace,
-        finishing: finishing,
-        passing: passing,
-        dribbling: dribbling,
-        defending: defending,
-        strength: strength,
-        physicalAttributes: physicalAttributes,
-        skillScores: skillScores,
-        slotBreakdown: slotBreakdown,
-      );
+  FifaSixStats get fifaSix => isHighlightAnalysis
+      ? resolveFifaSixStatsMeasuredOnly(
+          overallRating: overallRating,
+          pace: pace,
+          finishing: finishing,
+          passing: passing,
+          dribbling: dribbling,
+          defending: defending,
+          strength: strength,
+          physicalAttributes: physicalAttributes,
+          skillScores: skillScores,
+          slotBreakdown: slotBreakdown,
+        )
+      : resolveFifaSixStats(
+          overallRating: overallRating,
+          pace: pace,
+          finishing: finishing,
+          passing: passing,
+          dribbling: dribbling,
+          defending: defending,
+          strength: strength,
+          physicalAttributes: physicalAttributes,
+          skillScores: skillScores,
+          slotBreakdown: slotBreakdown,
+        );
 }
 
 /// Keşfet / oyuncu detay kartı (PlayerListItem).
@@ -514,4 +527,73 @@ UnifiedFifaCard? buildUnifiedFifaFromPlayers(List<MultiVideoPlayer> players) {
     latestReport: completed.first.aiSummaryReport,
     sessionCount: completed.length,
   );
+}
+
+/// Gelişim grafiği için oturum bazlı stat serileri.
+class StatHistoryPoint {
+  const StatHistoryPoint({required this.date, required this.value});
+
+  final DateTime date;
+  final int value;
+}
+
+Map<String, List<StatHistoryPoint>> buildStatHistorySeries(
+  List<MultiVideoPlayer> players,
+) {
+  final completed = players
+      .where((p) => p.analysisStatus == 'completed')
+      .toList();
+  completed.sort((a, b) {
+    final ta = sessionDateTime(a);
+    final tb = sessionDateTime(b);
+    if (ta == null && tb == null) return a.id.compareTo(b.id);
+    if (ta == null) return -1;
+    if (tb == null) return 1;
+    return ta.compareTo(tb);
+  });
+
+  int? readStat(MultiVideoPlayer p, String key) {
+    final six = _measuredSixForSession(p);
+    switch (key) {
+      case 'pace':
+        return six.pace;
+      case 'finishing':
+        return six.finishing;
+      case 'passing':
+        return six.passing;
+      case 'dribbling':
+        return six.dribbling;
+      case 'defending':
+        return six.defending;
+      case 'strength':
+        return six.strength;
+      case 'ovr':
+        return p.overallRating > 0 ? p.overallRating : null;
+      default:
+        return null;
+    }
+  }
+
+  const keys = [
+    'ovr',
+    'pace',
+    'finishing',
+    'passing',
+    'dribbling',
+    'defending',
+    'strength',
+  ];
+
+  final out = <String, List<StatHistoryPoint>>{};
+  for (final key in keys) {
+    final series = <StatHistoryPoint>[];
+    for (final p in completed) {
+      final v = readStat(p, key);
+      final t = sessionDateTime(p);
+      if (v == null || v <= 0 || t == null) continue;
+      series.add(StatHistoryPoint(date: t, value: v));
+    }
+    if (series.isNotEmpty) out[key] = series;
+  }
+  return out;
 }

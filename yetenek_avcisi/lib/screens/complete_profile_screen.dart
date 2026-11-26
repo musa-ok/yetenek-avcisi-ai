@@ -1,3 +1,4 @@
+import 'package:yetenek_avcisi/core/theme/scoutiq_theme.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,9 +10,9 @@ import '../app_theme.dart';
 import '../main.dart';
 
 // Premium Dark Theme renkleri - Ana uygulama ile uyumlu
-const Color kScaffoldDark = Color(0xFF0B0F19);
-const Color kElevatedCard = Color(0xFF151C2B);
-const Color kPitchGreen = Color(0xFF00FF87);
+const Color kScaffoldDark = Color(0xFF06090E);
+const Color kElevatedCard = Color(0xFF10161F);
+const Color kPitchGreen = Color(0xFF00E88A);
 const Color kGlassWhite = Color(0x20FFFFFF);
 const Color kGlassBorder = Color(0x30FFFFFF);
 
@@ -132,7 +133,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         AppSnackBars.custom(
           'Lütfen geçerli bir ad soyad girin (en az 2 karakter).',
-          backgroundColor: Colors.orangeAccent,
+          backgroundColor: ScoutiqColors.warningContainer,
         ),
       );
       return;
@@ -145,7 +146,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         AppSnackBars.custom(
           'Geçerli bir telefon numarası giriniz veya boş bırakınız.',
-          backgroundColor: Colors.orangeAccent,
+          backgroundColor: ScoutiqColors.warningContainer,
         ),
       );
       return;
@@ -155,7 +156,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         AppSnackBars.custom(
           'Lütfen doğum tarihinizi seçin.',
-          backgroundColor: Colors.orangeAccent,
+          backgroundColor: ScoutiqColors.warningContainer,
         ),
       );
       return;
@@ -195,7 +196,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: Colors.redAccent),
+          SnackBar(content: Text(e.message), backgroundColor: ScoutiqColors.errorContainer),
         );
       }
     } catch (e) {
@@ -203,7 +204,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Bir hata oluştu: $e'),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: ScoutiqColors.errorContainer,
           ),
         );
       }

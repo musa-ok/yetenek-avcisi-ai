@@ -1,1 +1,3 @@
 web: uvicorn main:app --host 0.0.0.0 --port $PORT
+# ANALYSIS_QUEUE=redis ve REDIS_URL ayarlıyken analizleri işler.
+worker: rq worker analysis --url $REDIS_URL

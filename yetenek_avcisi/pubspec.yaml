@@ -46,22 +46,8 @@ dependencies:
   # Grafik ve görselleştirme
   fl_chart: ^0.70.0
   
-  # Glassmorphism efektleri
-  blur: ^4.0.0
-  
   # Animasyonlar
   flutter_animate: ^4.5.0
-  
-  # İlerleme göstergeleri
-  percent_indicator: ^4.2.3
-  
-  # HTTP Client
-  dio: ^5.8.0
-  flutter_bloc: ^9.1.1
-  bloc: ^9.2.0
-  equatable: ^2.0.8
-  go_router: ^17.2.3
-  file_picker: ^11.0.2
   font_awesome_flutter: ^10.8.0
   google_sign_in: ^6.2.2
   sign_in_with_apple: ^6.1.2
@@ -69,7 +55,6 @@ dependencies:
   firebase_messaging: ^15.2.5
   firebase_crashlytics: ^4.3.5
   app_links: ^6.4.0
-  flutter_svg: ^2.0.17
   connectivity_plus: ^6.1.4
 
 dependency_overrides:
@@ -100,9 +85,9 @@ flutter_launcher_icons:
   image_path: "assets/icon/app_icon.png"
   min_sdk_android: 21
   remove_alpha_ios: true
-  adaptive_icon_background: "#0B0F19"
+  adaptive_icon_background: "#06090E"
   adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
-  # PNG yoksa: dart run flutter_launcher_icons (app_icon.svg'den üretilmiş olmalı)
+  # Kaynak: python3 scripts/render_app_icon.py → dart run flutter_launcher_icons
 
 # The following section is specific to Flutter packages.
 flutter:

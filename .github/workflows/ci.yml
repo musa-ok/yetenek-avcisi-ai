@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master, develop]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest
+      - name: Pytest
+        # Ortam (geçici SQLite, sahte anahtarlar) tests/conftest.py içinde kurulur.
+        run: pytest ../tests -q --tb=short
+
+  flutter:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: yetenek_avcisi
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      # Hatalar derlemeyi kırar; mevcut uyarılar (kullanılmayan değişken vb.) raporlanır.
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test

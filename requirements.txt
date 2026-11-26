@@ -1,13 +1,6 @@
-fastapi
-uvicorn
-sqlalchemy
-pydantic
-psycopg2-binary
-alembic
-python-dotenv
-redis
-boto3
+# Tek kaynak: backend/requirements.txt
+-r backend/requirements.txt
+
+# Test
 pytest
 pytest-asyncio
-httpx
-python-multipart
