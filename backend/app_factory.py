@@ -54,6 +54,11 @@ def create_app() -> FastAPI:
         models_multivideo.Base.metadata.create_all(bind=engine)
         models_product.Base.metadata.create_all(bind=engine)
         ensure_schema_patches()
+        try:
+            from seed_data import seed
+            seed()
+        except Exception as exc:
+            print(f"[seed] Otomatik seed hatasi: {exc}")
 
     app = FastAPI(
         title="Yetenek Avcısı API",
