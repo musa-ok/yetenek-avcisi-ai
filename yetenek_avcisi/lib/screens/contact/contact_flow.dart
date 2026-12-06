@@ -5,6 +5,10 @@ import 'package:yetenek_avcisi/core/theme/scoutiq_theme.dart';
 import 'package:yetenek_avcisi/services/engagement_api.dart';
 import 'package:yetenek_avcisi/widgets/design/scoutiq_ui.dart';
 
+/// İletişim isteği yalnızca scout hesaplarına açık; diğer rollerde düğme gösterilmez.
+bool canRequestContact() =>
+    (currentUserNotifier.value?.role ?? '').trim().toLowerCase() == 'scout';
+
 /// Scout → oyuncu iletişimi.
 ///
 /// Oyuncunun numarası scout'a ancak oyuncu (18 yaş altıysa velisiyle) isteği
@@ -14,8 +18,7 @@ Future<String?> startContactFlow(
   PlayerListItem player,
 ) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
-  final me = currentUserNotifier.value;
-  if ((me?.role ?? '').toLowerCase() != 'scout') {
+  if (!canRequestContact()) {
     messenger?.showSnackBar(
       const SnackBar(
         content: Text(

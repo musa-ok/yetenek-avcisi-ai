@@ -25,18 +25,19 @@ class ExplorePlayerCard extends StatelessWidget {
   final String Function(String position)? positionLine;
 
   List<({String label, int? value})> get _stats => [
-        (label: 'HIZ', value: player.pac),
-        (label: 'ŞUT', value: player.sho),
-        (label: 'PAS', value: player.pas),
-        (label: 'DRİ', value: player.dri),
-        (label: 'DEF', value: player.def),
-        (label: 'FİZ', value: player.phy),
-      ];
+    (label: 'HIZ', value: player.pac),
+    (label: 'ŞUT', value: player.sho),
+    (label: 'PAS', value: player.pas),
+    (label: 'DRİ', value: player.dri),
+    (label: 'DEF', value: player.def),
+    (label: 'FİZ', value: player.phy),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final ageText = yearsOldLabel?.call(player.age) ?? '${player.age} yaş';
-    final posText = isHighlightPositionCompat(analysisVersion: player.analysisVersion)
+    final posText =
+        isHighlightPositionCompat(analysisVersion: player.analysisVersion)
         ? positionCompatLabel(
             (player.recommendedPosition ?? player.position).trim().isNotEmpty
                 ? (player.recommendedPosition ?? player.position)
@@ -136,35 +137,38 @@ class ExplorePlayerCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            height: 44,
-            child: TextButton.icon(
-              onPressed: onQuickContact,
-              style: TextButton.styleFrom(
-                backgroundColor: contact.muted
-                    ? Colors.white.withValues(alpha: 0.04)
-                    : ScoutiqColors.primary.withValues(alpha: 0.10),
-                foregroundColor:
-                    contact.muted ? ScoutiqColors.textSecondary : ScoutiqColors.primary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              icon: Icon(contact.icon, size: 17),
-              label: Text(
-                contact.label,
-                style: ScoutiqText.label(
-                  size: 14,
-                  color: contact.muted
+          if (canRequestContact()) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: TextButton.icon(
+                onPressed: onQuickContact,
+                style: TextButton.styleFrom(
+                  backgroundColor: contact.muted
+                      ? Colors.white.withValues(alpha: 0.04)
+                      : ScoutiqColors.primary.withValues(alpha: 0.10),
+                  foregroundColor: contact.muted
                       ? ScoutiqColors.textSecondary
                       : ScoutiqColors.primary,
-                  weight: FontWeight.w700,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: Icon(contact.icon, size: 17),
+                label: Text(
+                  contact.label,
+                  style: ScoutiqText.label(
+                    size: 14,
+                    color: contact.muted
+                        ? ScoutiqColors.textSecondary
+                        : ScoutiqColors.primary,
+                    weight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

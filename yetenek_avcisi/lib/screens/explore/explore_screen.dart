@@ -93,18 +93,20 @@ Future<void> showExplorePlayerSheet(
                     },
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ScoutiqPrimaryButton(
-                    height: 52,
-                    label: contactActionFor(player).label,
-                    icon: contactActionFor(player).icon,
-                    onTap: () async {
-                      Navigator.of(ctx).pop();
-                      await launchWhatsAppForPlayer(context, player);
-                    },
+                if (canRequestContact()) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ScoutiqPrimaryButton(
+                      height: 52,
+                      label: contactActionFor(player).label,
+                      icon: contactActionFor(player).icon,
+                      onTap: () async {
+                        Navigator.of(ctx).pop();
+                        await launchWhatsAppForPlayer(context, player);
+                      },
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ],
