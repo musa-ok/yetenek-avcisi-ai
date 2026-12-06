@@ -257,3 +257,32 @@ def test_status_and_detail_require_owner(client, player_session, make_user, auth
         assert res.status_code == 404
     # Keşfet'te olmayan (analizi bitmemiş) oturum scout'a da kapalı.
     assert client.get(f"/players/multivideo/{player_id}", headers=scout).status_code == 404
+
+
+@pytest.mark.parametrize("kind", ["quota", "config", "unavailable"])
+def test_ai_outage_is_not_blamed_on_video_and_refunds_quota(
+    client, db, player_session, monkeypatch, kind
+):
+    """Gemini kota/anahtar/bağlantı hatası 'Uyumsuz video' değildir; günlük hak geri verilir."""
+    import models
+    import models_multivideo
+    import vision
+
+    player_id, headers = player_session
+    monkeypatch.setattr(
+        vision,
+        "analyze_highlight_video",
+        lambda path: {**vision._ERROR_RESULT, vision.TECHNICAL_ERROR_KEY: kind},
+    )
+    body = client.post(
+        f"/players/multivideo/{player_id}/finalize-highlight?sync=true",
+        headers=headers,
+    ).json()
+
+    assert body["analysis_status"] == "failed"
+    assert body["retryable"] is True
+    assert "Uyumsuz" not in body["message"]
+    assert "Yapay zekâ" in body["message"]
+    owner_id = db.get(models_multivideo.PlayerMultiVideo, player_id).user_id
+    db.expire_all()
+    assert (db.get(models.User, owner_id).daily_analyses_count or 0) == 0

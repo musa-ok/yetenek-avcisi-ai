@@ -27,12 +27,17 @@ if not GEMINI_API_KEY:
     load_dotenv(_env_path)
     GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
 
-GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-2.5-flash')
+# gemini-2.5-flash kullanımdan kalktı (1 Aralık 2026'dan beri Google onu
+# gemini-3.5-flash-lite'a yönlendiriyor). Ücretsiz planda olan, video kabul eden
+# en yeni kararlı Flash: gemini-3.8-flash. Model bulunamazsa (404) yedeğe geçilir.
+GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-3.8-flash')
+GEMINI_FALLBACK_MODEL = os.getenv('GEMINI_FALLBACK_MODEL', 'gemini-3.5-flash-lite')
 
+# Gemini 3 ve sonrası temperature/top_p/top_k'yı yok sayıyor; sonraki nesillerde
+# bu alanlar HTTP 400 döndürecek. O yüzden gönderilmiyor. Düşünme (thinking)
+# token'ları çıktı sınırına dahil: JSON yarıda kesilmesin diye sınır geniş.
 _GENERATION_CONFIG = {
-    'temperature': 0.4,
-    'top_p': 0.95,
-    'max_output_tokens': 8192,
+    'max_output_tokens': 32768,
     'response_mime_type': 'application/json',
 }
 
@@ -44,10 +49,15 @@ class _GeminiModel:
     çağrı biçimini korur; zaman aşımı saniye cinsinden verilir.
     """
 
-    def __init__(self, client, model_name: str, config: dict):
+    def __init__(self, client, model_name: str, config: dict, fallback: str | None = None):
         self._client = client
         self._model_name = model_name
+        self._fallback = fallback
         self._config = dict(config)
+
+    @property
+    def model_name(self) -> str:
+        return self._model_name
 
     def generate_content(self, contents, request_options: dict | None = None):
         config = dict(self._config)
@@ -55,11 +65,23 @@ class _GeminiModel:
         if timeout_sec:
             # google-genai zaman aşımını milisaniye bekler.
             config['http_options'] = genai_types.HttpOptions(timeout=int(timeout_sec * 1000))
-        return self._client.models.generate_content(
-            model=self._model_name,
-            contents=contents,
-            config=genai_types.GenerateContentConfig(**config),
-        )
+
+        def call():
+            return self._client.models.generate_content(
+                model=self._model_name,
+                contents=contents,
+                config=genai_types.GenerateContentConfig(**config),
+            )
+
+        try:
+            return call()
+        except Exception as exc:
+            # Model kaldırılmış/adı yanlışsa analiz tamamen durmasın: yedek modele geç.
+            if getattr(exc, 'code', None) != 404 or not self._fallback or self._fallback == self._model_name:
+                raise
+            print(f'[VISION] ⚠️  {self._model_name} bulunamadı, {self._fallback} kullanılıyor.')
+            self._model_name = self._fallback
+            return call()
 
 
 _client = None
@@ -67,7 +89,7 @@ _model = None
 if genai and GEMINI_API_KEY:
     try:
         _client = genai.Client(api_key=GEMINI_API_KEY)
-        _model = _GeminiModel(_client, GEMINI_MODEL, _GENERATION_CONFIG)
+        _model = _GeminiModel(_client, GEMINI_MODEL, _GENERATION_CONFIG, GEMINI_FALLBACK_MODEL)
         print(f'[VISION] Gemini hazır ({GEMINI_MODEL}).')
     except Exception as _exc:  # yanlış anahtar biçimi vb.
         print(f'[VISION] ⚠️  Gemini istemcisi kurulamadı: {_exc}')
@@ -81,7 +103,12 @@ _INT_FIELDS = [
     'tactical_awareness', 'mental_attributes',
 ]
 
+# Yapay zekâ servisine ulaşılamadı (kota, anahtar, zaman aşımı). Videonun
+# kendisiyle ilgisi yok: "uyumsuz video" diye gösterilmemeli.
+TECHNICAL_ERROR_KEY = 'technical_error'
+
 _ERROR_RESULT = {
+    TECHNICAL_ERROR_KEY: 'unavailable',
     'overall_rating': 10, 'pace': 10, 'finishing': 10, 'passing': 10,
     'dribbling': 10, 'defending': 10, 'strength': 10, 'technical_ability': 10,
     'physical_attributes': 10, 'tactical_awareness': 10, 'mental_attributes': 10,
@@ -95,6 +122,19 @@ MISMATCH_USER_MESSAGE = (
     'Uyumsuz video: Yüklediğiniz görüntü seçilen mevki veya yetenek testi ile '
     'uyuşmuyor. Lütfen doğru videoyu yükleyin.'
 )
+
+
+def classify_ai_error(exc: BaseException) -> str:
+    """'quota' (429 / RESOURCE_EXHAUSTED), 'config' (anahtar/model hatası) veya 'unavailable'."""
+    code = getattr(exc, 'code', None)
+    text = str(exc).upper()
+    if code == 429 or 'RESOURCE_EXHAUSTED' in text or 'QUOTA' in text:
+        return 'quota'
+    if code in (400, 401, 403, 404) and (
+        'API_KEY' in text or 'PERMISSION' in text or 'NOT_FOUND' in text or 'API KEY' in text
+    ):
+        return 'config'
+    return 'unavailable'
 
 
 def _normalize_mismatch_message(raw: str) -> str:
@@ -502,7 +542,7 @@ def analyze_highlight_video(video_path: str) -> dict:
     Yalnızca videoda doğrudan gözlemlenen alanlar puanlanır; tahmin yapılmaz.
     """
     if not _model or not video_path or not os.path.exists(video_path):
-        return dict(_ERROR_RESULT)
+        return {**_ERROR_RESULT, TECHNICAL_ERROR_KEY: 'unavailable' if _model else 'config'}
 
     from position_skills_config import POSITIONS
 
@@ -572,8 +612,8 @@ ALL text MUST be Turkish. JSON only.
         result["compatible"] = result.get("overall_rating", 50) > 15
         return result
     except Exception as exc:
-        print(f"[VISION] analyze_highlight_video error: {exc}")
-        return dict(_ERROR_RESULT)
+        print(f"[VISION] analyze_highlight_video error: {type(exc).__name__}: {exc}")
+        return {**_ERROR_RESULT, TECHNICAL_ERROR_KEY: classify_ai_error(exc)}
     finally:
         if uploaded:
             try:

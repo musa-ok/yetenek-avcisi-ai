@@ -97,3 +97,66 @@ def test_key_moments_are_cleaned_sorted_and_capped():
     many = [{"time_sec": i, "label": f"an {i}"} for i in range(20)]
     assert len(vision._normalize_key_moments(many)) == vision._MAX_KEY_MOMENTS
     assert vision._normalize_key_moments(None) == []
+
+
+def test_ai_errors_are_classified():
+    from google.genai import errors
+
+    import vision
+
+    quota = errors.ClientError(429, {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "Quota exceeded"}})
+    bad_key = errors.ClientError(400, {"error": {"code": 400, "status": "INVALID_ARGUMENT", "message": "API key not valid. API_KEY_INVALID"}})
+    assert vision.classify_ai_error(quota) == "quota"
+    assert vision.classify_ai_error(bad_key) == "config"
+    assert vision.classify_ai_error(TimeoutError("yavaş")) == "unavailable"
+
+
+def test_generation_config_has_no_deprecated_sampling_params():
+    import vision
+
+    assert not {"temperature", "top_p", "top_k"} & set(vision._GENERATION_CONFIG)
+    assert vision.GEMINI_MODEL == "gemini-3.8-flash"
+
+
+def test_missing_model_falls_back_once():
+    from google.genai import errors
+
+    import vision
+
+    calls = []
+
+    class FakeModels:
+        def generate_content(self, model, contents, config):
+            calls.append(model)
+            if model == "yok-model":
+                raise errors.ClientError(404, {"error": {"code": 404, "status": "NOT_FOUND", "message": "model not found"}})
+            return "ok"
+
+    class FakeClient:
+        models = FakeModels()
+
+    m = vision._GeminiModel(FakeClient(), "yok-model", vision._GENERATION_CONFIG, "yedek-model")
+    assert m.generate_content(["x"]) == "ok"
+    assert m.generate_content(["x"]) == "ok"
+    assert calls == ["yok-model", "yedek-model", "yedek-model"]
+    assert m.model_name == "yedek-model"
+
+
+def test_quota_error_does_not_switch_model():
+    from google.genai import errors
+
+    import vision
+
+    class FakeModels:
+        def generate_content(self, model, contents, config):
+            raise errors.ClientError(429, {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "message": "quota"}})
+
+    class FakeClient:
+        models = FakeModels()
+
+    m = vision._GeminiModel(FakeClient(), "gemini-3.8-flash", vision._GENERATION_CONFIG, "gemini-3.5-flash-lite")
+    try:
+        m.generate_content(["x"])
+    except errors.ClientError as exc:
+        assert vision.classify_ai_error(exc) == "quota"
+    assert m.model_name == "gemini-3.8-flash"

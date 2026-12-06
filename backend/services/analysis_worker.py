@@ -10,6 +10,7 @@ import uuid as _uuid
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
+import models
 import models_multivideo
 import vision
 from database import SessionLocal
@@ -28,6 +29,28 @@ logger = logging.getLogger(__name__)
 GENERIC_ANALYSIS_ERROR = (
     "Analiz sırasında beklenmeyen bir sorun oluştu. Lütfen tekrar deneyin."
 )
+
+AI_UNAVAILABLE_MESSAGES = {
+    "quota": (
+        "Yapay zekâ servisi şu an yoğun (kullanım kotası doldu). Videon kaydedildi; "
+        "analizi biraz sonra tekrar başlatabilirsin. Günlük hakkından düşülmedi."
+    ),
+    "config": (
+        "Yapay zekâ servisi şu an kullanılamıyor. Videon kaydedildi; sorun giderilince "
+        "analizi tekrar başlatabilirsin. Günlük hakkından düşülmedi."
+    ),
+    "unavailable": (
+        "Yapay zekâ servisine şu an ulaşılamadı. Videon kaydedildi; birkaç dakika sonra "
+        "tekrar dene. Günlük hakkından düşülmedi."
+    ),
+}
+
+
+def _refund_daily_quota(db, user_id) -> None:
+    """Teknik hatada kullanıcının günlük analiz hakkını geri ver."""
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    if user and (user.daily_analyses_count or 0) > 0:
+        user.daily_analyses_count -= 1
 
 
 def _download_item_to_tmp(player_id: int, idx: int, url: str) -> str | None:
@@ -359,6 +382,18 @@ def run_highlight_finalize(player_id: int) -> dict:
         temp_paths.append(local)
 
         result = vision.analyze_highlight_video(local)
+        technical = result.get(vision.TECHNICAL_ERROR_KEY)
+        if technical:
+            # Yapay zekâ servisi cevap vermedi: video suçlanmaz, günlük hak iade edilir.
+            err_msg = AI_UNAVAILABLE_MESSAGES.get(technical, AI_UNAVAILABLE_MESSAGES["unavailable"])
+            logger.warning("Gemini analizi yapılamadı (player_id=%s, sebep=%s)", player_id, technical)
+            player.analysis_status = "failed"
+            player.analysis_error = err_msg
+            _refund_daily_quota(db, player.user_id)
+            db.commit()
+            _notify_player_analysis_failed(db, player, err_msg)
+            return {"ok": False, "error": err_msg, "retryable": True, "player": player.to_dict()}
+
         if not result.get("compatible", True) or int(result.get("overall_rating") or 0) <= 15:
             err_msg = vision._normalize_mismatch_message(
                 result.get("ai_scout_report") or "Video analiz edilemedi."
