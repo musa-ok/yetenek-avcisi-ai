@@ -49,5 +49,5 @@ def build_referral_links(code: str) -> dict[str, str]:
     return {
         "https_link": https_link,
         "deep_link": deep_link,
-        "share_text": f"Scoutiq'e katıl — davet kodum: {code}\n{https_link}",
+        "share_text": f"Yetenek Avcısı'na katıl — davet kodum: {code}\n{https_link}",
     }

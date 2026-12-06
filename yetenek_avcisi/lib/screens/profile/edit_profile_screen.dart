@@ -28,6 +28,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool _loadingFutbolProfile = false;
   DateTime? _birthDate;
 
+  /// Sunucudaki durum (puanlar ve analiz bilgisi); yüzde, form doldukça
+  /// yerel alanlardan canlı hesaplanır.
+  ProfileCompletion? _completion;
+
   static const _footOptions = ['Sol', 'Sağ', 'İkisi'];
 
   @override
@@ -35,6 +39,88 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.initState();
     _loadUserData();
     _loadFutbolProfile();
+    _loadCompletion();
+    for (final c in [
+      _phoneController,
+      _heightController,
+      _weightController,
+      _clubController,
+    ]) {
+      c.addListener(_onFieldChanged);
+    }
+  }
+
+  void _onFieldChanged() {
+    if (mounted && _completion != null) setState(() {});
+  }
+
+  Future<void> _loadCompletion() async {
+    if (currentUserNotifier.value?.role != 'Futbolcu') return;
+    try {
+      final data = await EngagementApi.profileCompletion();
+      if (mounted) setState(() => _completion = data);
+    } catch (_) {}
+  }
+
+  /// Formdaki değerlere göre anlık tamamlanma durumu.
+  Map<String, bool> _liveDone() {
+    final user = currentUserNotifier.value;
+    bool filled(String text) => text.trim().isNotEmpty;
+    return {
+      'analysis': _completion?.items
+              .any((i) => i.key == 'analysis' && i.done) ??
+          false,
+      'photo': _profileImage != null ||
+          (user?.profileImageUrl ?? '').trim().isNotEmpty,
+      'city': (_selectedCity ?? '').trim().isNotEmpty,
+      'birth_date': _birthDate != null,
+      'phone': filled(_phoneController.text),
+      'club': filled(_clubController.text),
+      'foot': _preferredFoot.isNotEmpty,
+      'height': int.tryParse(_heightController.text.trim()) != null,
+      'weight': int.tryParse(_weightController.text.trim()) != null,
+    };
+  }
+
+  Widget _buildLiveCompletion() {
+    final completion = _completion!;
+    final done = _liveDone();
+    final percent = completion.items
+        .where((i) => done[i.key] ?? i.done)
+        .fold<int>(0, (sum, i) => sum + i.points)
+        .clamp(0, 100);
+    final missing = completion.items
+        .where((i) => !(done[i.key] ?? i.done))
+        .map((i) => i.label)
+        .toList();
+    return ScoutiqCard(
+      radius: 20,
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          ProfileCompletionRing(percent: percent, size: 56),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Profilin %$percent tamamlandı',
+                  style: ScoutiqText.title(size: 15, weight: FontWeight.w800),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  missing.isEmpty
+                      ? 'Hepsi tamam! Kaydet, Keşfet\'te “Profili tam” rozetiyle görün.'
+                      : 'Eksik: ${missing.join(', ')}',
+                  style: ScoutiqText.body(size: 12.5),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   String _footFromApi(String? value) {
@@ -207,6 +293,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         });
         _playerId = playerData['player_id'] as int?;
       }
+      profileCompletionVersion.value++;
 
       // Global state'i güncelle ve kalıcı olarak kaydet
       currentUserNotifier.value = updatedUser;
@@ -327,7 +414,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: 20),
+                if (_completion != null) ...[
+                  _buildLiveCompletion(),
+                  const SizedBox(height: 24),
+                ],
 
                 if (user?.role == 'Futbolcu') ...[
                   _buildFutbolProfileSection(),

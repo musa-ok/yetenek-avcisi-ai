@@ -150,6 +150,7 @@ class PlayerListItem {
     this.phoneNumber,
     this.contactStatus,
     this.moments = const [],
+    this.profileCompletion,
     this.aiScoutReport,
     this.videoUrl,
     this.source = 'legacy',
@@ -195,6 +196,11 @@ class PlayerListItem {
 
   /// Videodaki öne çıkan anlar.
   final List<AnalysisMoment> moments;
+
+  /// Profil tamamlama yüzdesi (Keşfet listesinde).
+  final int? profileCompletion;
+
+  bool get hasCompleteProfile => (profileCompletion ?? 0) >= 100;
   final String? aiScoutReport;
   final String? videoUrl;
   final String source;
@@ -257,6 +263,7 @@ class PlayerListItem {
       phoneNumber: phoneNumber ?? this.phoneNumber,
       contactStatus: contactStatus ?? this.contactStatus,
       moments: moments,
+      profileCompletion: profileCompletion,
       aiScoutReport: aiScoutReport,
       videoUrl: videoUrl,
       source: source,
@@ -348,6 +355,7 @@ class PlayerListItem {
       weightKg: _readOptionalInt(m, 'weight_kg', 'weightKg'),
       rising7d: m['rising_7d'] == true,
       contactStatus: _readOptionalString(m, 'contact_status'),
+      profileCompletion: _readOptionalInt(m, 'profile_completion', 'profileCompletion'),
       moments: AnalysisMoment.listFrom(
         m['skill_scores'] is Map ? (m['skill_scores'] as Map)['moments'] : null,
       ),

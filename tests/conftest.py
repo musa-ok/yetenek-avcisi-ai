@@ -27,6 +27,7 @@ os.environ["LOCAL_STORAGE_PATH"] = f"{_TMP_DIR}/videos"
 for _key in ("BREVO_SMTP_KEY", "CLOUDINARY_URL", "SENTRY_DSN", "REDIS_URL"):
     os.environ[_key] = ""
 os.environ["FCM_ENABLED"] = "false"
+os.environ["SEED_DEMO_DATA"] = "false"
 
 
 @pytest.fixture(scope="session")

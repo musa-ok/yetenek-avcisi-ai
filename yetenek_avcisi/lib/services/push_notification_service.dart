@@ -51,7 +51,7 @@ class PushNotificationService {
         final title = message.notification?.title?.trim();
         final body = message.notification?.body?.trim();
         showInAppBanner(
-          title: (title != null && title.isNotEmpty) ? title : 'Scoutiq',
+          title: (title != null && title.isNotEmpty) ? title : 'Yetenek Avcısı',
           body: body,
           onTap: () => _openNotificationsFromMessage(message),
         );
@@ -250,7 +250,7 @@ class PushNotificationService {
       await _clearDeviceAndBackendToken();
       await _openSystemNotificationSettings();
       throw StateError(
-        'Sistem bildirim izni verilmedi. iPhone Ayarlar → Scoutiq → Bildirimler bölümünden açın.',
+        'Sistem bildirim izni verilmedi. iPhone Ayarlar → Yetenek Avcısı → Bildirimler bölümünden açın.',
       );
     }
     await syncTokenWithBackend();

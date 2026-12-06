@@ -21,7 +21,7 @@ flutter analyze || true
 
 echo "==> Release IPA (API: production default)"
 flutter build ipa --release \
-  --dart-define=API_BASE_URL=https://stingray-app-g3o9y.ondigitalocean.app
+  --dart-define=API_BASE_URL=https://yetenek-avcisi-ai-wghb.onrender.com
 
 IPA_DIR="$APP_DIR/build/ios/ipa"
 echo ""

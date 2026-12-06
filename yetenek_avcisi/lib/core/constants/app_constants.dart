@@ -22,7 +22,7 @@ class AppConstants {
   static const String languageKey = 'language_code';
   
   // App Info
-  static const String appName = 'Scoutiq';
+  static const String appName = 'Yetenek Avcısı';
   static const String appTagline = 'Futbol scout platformu';
   static const String appVersion = '2.0.0';
   

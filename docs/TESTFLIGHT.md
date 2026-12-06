@@ -25,13 +25,11 @@ Her yüklemede **+BUILD** artır (ör. `1.0.3+7`).
 
 ## Backend (isteğe bağlı, yeni API için)
 
-DigitalOcean deploy + `ENVIRONMENT=production` + migration + isteğe bağlı `FCM_ENABLED=true`.
+Render deploy (main'e push) + `ENVIRONMENT=production` + `alembic upgrade head` + isteğe bağlı `FCM_ENABLED=true`.
 
-Canlı API: `https://stingray-app-g3o9y.ondigitalocean.app`
+Canlı API: `https://yetenek-avcisi-ai-wghb.onrender.com`
 
-## Test hesapları (seed)
+## Test hesapları
 
-| Rol | E-posta | Şifre |
-|-----|---------|--------|
-| Admin | admin@scoutiq.local | admin123 |
-| Scout | scout@avci.com | sifre123 |
+Sunum hesapları ve örnek veri: bkz. [SUNUM.md](SUNUM.md). Canlıda Render'a
+`DEMO_SEED_PASSWORD` eklenince açılışta kurulur.

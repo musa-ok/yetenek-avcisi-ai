@@ -96,7 +96,7 @@ DB’deki `overall_rating` yalnızca AI kalır; birleşik skor yanıtta hesaplan
 | Scout belge magic-byte | ✅ `file_validation.py` |
 | CI (pytest + flutter test) | ✅ `.github/workflows/ci.yml` |
 | Docker Compose | ✅ `docker-compose.yml` |
-| Seed admin/scout/futbolcu | ✅ `seed_data.py` |
+| Sunum verisi (hesaplar, örnek oyuncular) | ✅ `demo_seed.py` — bkz. SUNUM.md |
 | Sentry (opsiyonel) | ✅ `SENTRY_DSN` |
 | API v1 prefix | ✅ `/api/v1/...` + kök uyumlu |
 | FIFA watermark + deep link | ✅ paylaşım + `yetenekavcisi://` |
@@ -208,6 +208,20 @@ cd yetenek_avcisi && flutter test
 ```
 
 Eski analizler için oyuncuda **yeniden finalize** gerekir (`slot_v1`, OpenCV timing).
+
+---
+
+## 📌 Bekleyen Notlar & Rapor Uyum Maddeleri
+
+### 1. İsimlendirme & Proje Raporu Uyumu
+- **Durum:** Proje teslim raporunda projenin adı **"Yetenek Avcısı"** olarak belirtildi, ancak mobil uygulamada **"Scoutiq"** markalaması kullanılıyor.
+- **Not:** Hocaya sunum ve raporda *"Yetenek Avcısı (Scoutiq platformu)"* olarak açıklanacak / arayüzde gerekirse Yetenek Avcısı ibaresi vurgulanacak.
+
+### 2. "Profili Tamamla" Kartı & Doluluk Göstergesi (UI/UX)
+- **Özellik:** Oyuncu/kullanıcı ana ekranında veya profil sayfasında profil doluluk yüzdesi göstergesi (örn: **"%70 Dolu"** progress bar / dairesel yüzde).
+- **İçerik / Motivasyon Metni:** 
+  > *"Scoutlar ve gözlemciler tarafından daha kolay keşfedilmek ve sana rahatça ulaşabilmeleri için profilini tamamla!"*
+- **Aksiyon:** Kullanıcıyı eksik bilgileri (mevki, boy/kilo, ayak, iletişim bilgisi, video vb.) doldurmaya yönlendiren hızlı "Profili Tamamla" butonu.
 
 ---
 

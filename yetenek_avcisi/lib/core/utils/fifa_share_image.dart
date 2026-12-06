@@ -19,7 +19,7 @@ class FifaShareImage {
     canvas.drawImage(src, Offset.zero, Paint());
     src.dispose();
 
-    final paragraph = _watermarkParagraph('Scoutiq · yetenekavcisi.com');
+    final paragraph = _watermarkParagraph('Yetenek Avcısı · yetenekavcisi.com');
     canvas.drawParagraph(
       paragraph,
       Offset(16, h - paragraph.height - 16),
@@ -78,7 +78,7 @@ class FifaShareImage {
     canvas.restore();
     card.dispose();
 
-    final wm = _watermarkParagraph('Scoutiq');
+    final wm = _watermarkParagraph('Yetenek Avcısı');
     canvas.drawParagraph(wm, Offset(40, storyH - 80));
 
     final picture = recorder.endRecording();

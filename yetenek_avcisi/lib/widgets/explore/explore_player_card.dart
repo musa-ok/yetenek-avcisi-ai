@@ -83,13 +83,27 @@ class ExplorePlayerCard extends StatelessWidget {
               OvrBadge(ovr: player.scoutInfluencedOvr, size: 50),
             ],
           ),
-          if (risingBadge) ...[
+          if (risingBadge || player.hasCompleteProfile) ...[
             const SizedBox(height: 12),
-            const ScoutiqTag(
-              label: 'Son 7 gün yükselen',
-              icon: Icons.trending_up_rounded,
-              color: ScoutiqColors.primary,
-              dense: true,
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                if (player.hasCompleteProfile)
+                  const ScoutiqTag(
+                    label: 'Profili tam',
+                    icon: Icons.verified_rounded,
+                    color: ScoutiqColors.sky,
+                    dense: true,
+                  ),
+                if (risingBadge)
+                  const ScoutiqTag(
+                    label: 'Son 7 gün yükselen',
+                    icon: Icons.trending_up_rounded,
+                    color: ScoutiqColors.primary,
+                    dense: true,
+                  ),
+              ],
             ),
           ],
           const SizedBox(height: 14),

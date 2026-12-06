@@ -88,6 +88,15 @@ class EngagementApi {
     return ProfileViewsSummary.fromJson(data);
   }
 
+  // ── Profil tamamlama ──
+
+  static Future<ProfileCompletion> profileCompletion() async {
+    final data = _decode(
+      await ApiClient.get('/me/profile-completion', authRequired: true),
+    );
+    return ProfileCompletion.fromJson(data);
+  }
+
   // ── Kayıtlı arama ──
 
   static Future<List<SavedSearchItem>> savedSearches() async {
@@ -341,6 +350,69 @@ class Leaderboard {
               .map(LeaderboardEntry.fromJson)
               .toList()
           : const [],
+    );
+  }
+}
+
+class ProfileCompletionItem {
+  const ProfileCompletionItem({
+    required this.key,
+    required this.label,
+    required this.points,
+    required this.hint,
+    required this.done,
+  });
+
+  final String key;
+  final String label;
+  final int points;
+  final String hint;
+  final bool done;
+
+  factory ProfileCompletionItem.fromJson(Map<String, dynamic> m) =>
+      ProfileCompletionItem(
+        key: '${m['key'] ?? ''}',
+        label: '${m['label'] ?? ''}',
+        points: (m['points'] as num?)?.toInt() ?? 0,
+        hint: '${m['hint'] ?? ''}',
+        done: m['done'] == true,
+      );
+}
+
+class ProfileCompletion {
+  const ProfileCompletion({
+    required this.percent,
+    required this.headline,
+    required this.badge,
+    required this.items,
+    this.next,
+  });
+
+  final int percent;
+  final String headline;
+
+  /// %100 — Keşfet'te "Profili tam" rozeti.
+  final bool badge;
+  final List<ProfileCompletionItem> items;
+  final ProfileCompletionItem? next;
+
+  bool get isComplete => percent >= 100;
+  List<ProfileCompletionItem> get missing => items.where((i) => !i.done).toList();
+
+  factory ProfileCompletion.fromJson(Map<String, dynamic> m) {
+    final raw = m['items'];
+    final next = m['next'];
+    return ProfileCompletion(
+      percent: ((m['percent'] as num?)?.toInt() ?? 0).clamp(0, 100),
+      headline: '${m['headline'] ?? ''}',
+      badge: m['badge'] == true,
+      items: raw is List
+          ? raw
+              .whereType<Map<String, dynamic>>()
+              .map(ProfileCompletionItem.fromJson)
+              .toList()
+          : const [],
+      next: next is Map<String, dynamic> ? ProfileCompletionItem.fromJson(next) : null,
     );
   }
 }

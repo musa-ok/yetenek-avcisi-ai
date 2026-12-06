@@ -54,6 +54,9 @@ def create_app() -> FastAPI:
         models_multivideo.Base.metadata.create_all(bind=engine)
         models_product.Base.metadata.create_all(bind=engine)
         ensure_schema_patches()
+
+    # Sunum verisi: yerelde otomatik; canlıda yalnızca DEMO_SEED_PASSWORD verilirse (bkz. demo_seed.py).
+    if AUTO_CREATE_TABLES or os.getenv("DEMO_SEED_PASSWORD", "").strip():
         try:
             from seed_data import seed
             seed()

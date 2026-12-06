@@ -122,7 +122,7 @@ Future<void> _profileExportKvkkData(BuildContext context) async {
     await ShareHelper.shareXFiles(
       [XFile(f.path, mimeType: 'application/json')],
       context: context,
-      text: 'Scoutiq veri export',
+      text: 'Yetenek Avcısı veri dışa aktarımı',
       sharePositionOrigin: shareOrigin,
     );
   } catch (e) {
@@ -238,6 +238,17 @@ class ClubProfileScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              if (!isScout)
+                ProfileCompletionSection(
+                  padding: const EdgeInsets.only(top: 14),
+                  onEditProfile: () => _openEditProfile(context),
+                  onUploadVideo: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => MultiUploadScreen(key: UniqueKey(), forceNew: true),
+                    ),
+                  ),
+                ),
               const SizedBox(height: 26),
               _ProfileGroupLabel(l.en ? 'Activity' : 'Aktivite'),
               _ProfileMenuGroup(
@@ -357,6 +368,7 @@ class ClubProfileScreen extends StatelessWidget {
       context,
       MaterialPageRoute(builder: (context) => const EditProfileScreen()),
     );
+    profileCompletionVersion.value++;
   }
 
 }

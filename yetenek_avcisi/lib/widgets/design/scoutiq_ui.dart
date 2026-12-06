@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:yetenek_avcisi/core/theme/scoutiq_theme.dart';
+import 'package:yetenek_avcisi/demo/demo_backend.dart' show demoAssetFor;
 import 'package:yetenek_avcisi/widgets/design/stat_color_scale.dart';
 
 export 'package:yetenek_avcisi/widgets/design/scoutiq_buttons.dart';
@@ -328,6 +329,14 @@ class ScoutiqAvatar extends StatelessWidget {
     Widget inner;
     if (url == null || url.isEmpty) {
       inner = _fallback();
+    } else if (demoAssetFor(url) case final String asset) {
+      inner = Image.asset(
+        asset,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _fallback(),
+      );
     } else if (url.startsWith('http')) {
       inner = Image.network(
         url,

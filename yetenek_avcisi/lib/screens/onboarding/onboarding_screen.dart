@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yetenek_avcisi/core/constants/app_constants.dart';
 import 'package:yetenek_avcisi/core/theme/scoutiq_theme.dart';
 import 'package:yetenek_avcisi/widgets/design/scoutiq_ui.dart';
 import 'package:yetenek_avcisi/widgets/scoutiq_logo_mark.dart';
@@ -87,7 +88,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   children: [
                     const ScoutiqLogoMark(size: 34),
                     const SizedBox(width: 10),
-                    Text('Scoutiq', style: ScoutiqText.title(size: 18, weight: FontWeight.w800)),
+                    Text(AppConstants.appName, style: ScoutiqText.title(size: 18, weight: FontWeight.w800)),
                     const Spacer(),
                     TextButton(
                       onPressed: markOnboardingSeen,

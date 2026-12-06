@@ -88,11 +88,26 @@ def get_my_multivideo_profile(
     )
     if not player:
         return {"player_id": None}
+    from services.profile_completion import merged_profile_fields
+
     return {
         "player_id": player.id,
         "position": player.position,
         **_profile_block(player, current_user),
+        # Eski kayıtlarda alanlar farklı oturumlara dağılmış olabilir.
+        **{k: v for k, v in merged_profile_fields(db, current_user.id).items() if v is not None},
     }
+
+
+@router.get("/me/profile-completion")
+def my_profile_completion(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Profil tamamlama yüzdesi, eksik alanlar ve bir sonraki adım."""
+    from services.profile_completion import profile_completion
+
+    return profile_completion(db, current_user)
 
 
 @router.patch("/me/multivideo-profile")
@@ -101,7 +116,7 @@ def upsert_my_multivideo_profile(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    """Futbolcu Scoutiq alanlarini kaydet — kayit yoksa olusturur (analiz kotasi harcamaz)."""
+    """Futbolcu profil alanlarını kaydet — kayıt yoksa oluşturur (analiz kotası harcamaz)."""
     player = (
         db.query(models_multivideo.PlayerMultiVideo)
         .filter(models_multivideo.PlayerMultiVideo.user_id == current_user.id)
@@ -125,9 +140,13 @@ def upsert_my_multivideo_profile(
         db.add(player)
         db.flush()
 
+    from services.profile_completion import apply_profile_to_all_sessions
+
     data = body.model_dump(exclude_unset=True)
     for k, v in data.items():
         setattr(player, k, v)
+    # Profil kişiye ait: yeni/eski bütün analiz oturumlarında aynı görünsün.
+    apply_profile_to_all_sessions(db, current_user.id, data)
     db.commit()
     db.refresh(player)
     return {
@@ -154,9 +173,12 @@ def update_multivideo_profile(
     if player.user_id != current_user.id and (current_user.role or "").lower() != "admin":
         raise HTTPException(status_code=403, detail="Sadece kendi profilinizi duzenleyebilirsiniz.")
 
+    from services.profile_completion import apply_profile_to_all_sessions
+
     data = body.model_dump(exclude_unset=True)
     for k, v in data.items():
         setattr(player, k, v)
+    apply_profile_to_all_sessions(db, player.user_id, data)
     db.commit()
     db.refresh(player)
     payload = ph.multivideo_to_public_dict(player, db)

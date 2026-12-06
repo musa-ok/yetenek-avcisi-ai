@@ -364,7 +364,7 @@ def privacy_policy_metadata():
     """Mobil privacy ekranı ile uyumlu politika özeti."""
     return {
         "version": "2025-05-30",
-        "app": "Scoutiq",
+        "app": "Yetenek Avcısı",
         "kvkk_contact": "info@yetenekavcisi.com",
         "rights": [
             "hesap_silme",

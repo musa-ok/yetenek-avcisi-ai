@@ -119,6 +119,9 @@ def create_highlight_player_from_auth(
         discover_visible=False,
         analysis_type="highlight_v1",
     )
+    from services.profile_completion import copy_profile_into
+
+    copy_profile_into(db, current_user.id, player)
     db.add(player)
     db.commit()
     db.refresh(player)

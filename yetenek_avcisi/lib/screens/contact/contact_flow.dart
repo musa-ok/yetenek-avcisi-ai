@@ -17,7 +17,11 @@ Future<String?> startContactFlow(
   final me = currentUserNotifier.value;
   if ((me?.role ?? '').toLowerCase() != 'scout') {
     messenger?.showSnackBar(
-      const SnackBar(content: Text('Oyuncularla yalnızca onaylı scout hesapları iletişime geçebilir.')),
+      const SnackBar(
+        content: Text(
+          'Oyuncularla yalnızca onaylı scout hesapları iletişime geçebilir.',
+        ),
+      ),
     );
     return null;
   }
@@ -27,7 +31,9 @@ Future<String?> startContactFlow(
       final phone = player.phoneNumber?.trim() ?? '';
       if (phone.isEmpty) {
         messenger?.showSnackBar(
-          const SnackBar(content: Text('Oyuncu profilinde telefon numarası yok.')),
+          const SnackBar(
+            content: Text('Oyuncu profilinde telefon numarası yok.'),
+          ),
         );
         return 'approved';
       }
@@ -35,7 +41,7 @@ Future<String?> startContactFlow(
         await openWhatsAppConversation(
           phoneRaw: phone,
           prefilledMessage:
-              'Merhaba ${player.name}, Scoutiq üzerinden profilini inceledim.',
+              'Merhaba ${player.name}, Yetenek Avcısı üzerinden profilini inceledim.',
         );
       } catch (_) {
         messenger?.showSnackBar(
@@ -50,7 +56,11 @@ Future<String?> startContactFlow(
       return 'pending';
     case 'declined':
       messenger?.showSnackBar(
-        const SnackBar(content: Text('Oyuncu şu an iletişim bilgilerini paylaşmak istemiyor.')),
+        const SnackBar(
+          content: Text(
+            'Oyuncu şu an iletişim bilgilerini paylaşmak istemiyor.',
+          ),
+        ),
       );
       return 'declined';
   }
@@ -76,16 +86,34 @@ Future<String?> startContactFlow(
 }
 
 /// Oyuncu kartlarındaki iletişim düğmesinin metni ve ikonu.
-({String label, IconData icon, bool muted}) contactActionFor(PlayerListItem player) {
+({String label, IconData icon, bool muted}) contactActionFor(
+  PlayerListItem player,
+) {
   switch (player.contactStatus) {
     case 'approved':
-      return (label: 'WhatsApp\'tan yaz', icon: Icons.chat_rounded, muted: false);
+      return (
+        label: 'WhatsApp\'tan yaz',
+        icon: Icons.chat_rounded,
+        muted: false,
+      );
     case 'pending':
-      return (label: 'Onay bekleniyor', icon: Icons.schedule_rounded, muted: true);
+      return (
+        label: 'Onay bekleniyor',
+        icon: Icons.schedule_rounded,
+        muted: true,
+      );
     case 'declined':
-      return (label: 'İstek kabul edilmedi', icon: Icons.block_rounded, muted: true);
+      return (
+        label: 'İstek kabul edilmedi',
+        icon: Icons.block_rounded,
+        muted: true,
+      );
     default:
-      return (label: 'İletişim iste', icon: Icons.mark_email_unread_outlined, muted: false);
+      return (
+        label: 'İletişim iste',
+        icon: Icons.mark_email_unread_outlined,
+        muted: false,
+      );
   }
 }
 
@@ -143,7 +171,9 @@ class _ContactRequestSheetState extends State<_ContactRequestSheet> {
         20,
         0,
         20,
-        20 + MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom,
+        20 +
+            MediaQuery.viewInsetsOf(context).bottom +
+            MediaQuery.paddingOf(context).bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -151,7 +181,11 @@ class _ContactRequestSheetState extends State<_ContactRequestSheet> {
         children: [
           Row(
             children: [
-              ScoutiqAvatar(name: p.name, imageUrl: p.profileImageUrl, size: 48),
+              ScoutiqAvatar(
+                name: p.name,
+                imageUrl: p.profileImageUrl,
+                size: 48,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -163,7 +197,10 @@ class _ContactRequestSheetState extends State<_ContactRequestSheet> {
                       p.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ScoutiqText.title(size: 19, weight: FontWeight.w800),
+                      style: ScoutiqText.title(
+                        size: 19,
+                        weight: FontWeight.w800,
+                      ),
                     ),
                   ],
                 ),
@@ -177,7 +214,8 @@ class _ContactRequestSheetState extends State<_ContactRequestSheet> {
           ),
           const _InfoLine(
             icon: Icons.family_restroom_rounded,
-            text: '18 yaşından küçük oyuncular velilerinin onayıyla yanıt verir.',
+            text:
+                '18 yaşından küçük oyuncular velilerinin onayıyla yanıt verir.',
           ),
           const SizedBox(height: 14),
           TextField(
@@ -193,7 +231,10 @@ class _ContactRequestSheetState extends State<_ContactRequestSheet> {
           ),
           if (_error != null) ...[
             const SizedBox(height: 4),
-            Text(_error!, style: ScoutiqText.body(size: 13, color: ScoutiqColors.error)),
+            Text(
+              _error!,
+              style: ScoutiqText.body(size: 13, color: ScoutiqColors.error),
+            ),
           ],
           const SizedBox(height: 12),
           ScoutiqPrimaryButton(
@@ -254,7 +295,9 @@ class _ContactRequestsScreenState extends State<ContactRequestsScreen> {
 
   Future<void> _reload() async {
     final next = _load();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     await next;
   }
 
@@ -290,7 +333,9 @@ class _ContactRequestsScreenState extends State<ContactRequestsScreen> {
     } on ApiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } catch (_) {
-      messenger.showSnackBar(const SnackBar(content: Text('Yanıt gönderilemedi.')));
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Yanıt gönderilemedi.')),
+      );
     } finally {
       if (mounted) setState(() => _busy.remove(req.id));
     }
@@ -301,14 +346,17 @@ class _ContactRequestsScreenState extends State<ContactRequestsScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: Text(widget.incoming ? 'İletişim istekleri' : 'İletişim isteklerim'),
+        title: Text(
+          widget.incoming ? 'İletişim istekleri' : 'İletişim isteklerim',
+        ),
       ),
       body: RefreshIndicator(
         onRefresh: _reload,
         child: FutureBuilder<List<ContactRequestItem>>(
           future: _future,
           builder: (context, snap) {
-            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            if (snap.connectionState == ConnectionState.waiting &&
+                !snap.hasData) {
               return const Center(child: CircularProgressIndicator());
             }
             if (snap.hasError) {
@@ -331,7 +379,9 @@ class _ContactRequestsScreenState extends State<ContactRequestsScreen> {
                   const SizedBox(height: 120),
                   ScoutiqEmptyState(
                     icon: Icons.mark_email_unread_outlined,
-                    title: widget.incoming ? 'Henüz istek yok' : 'Henüz istek göndermedin',
+                    title: widget.incoming
+                        ? 'Henüz istek yok'
+                        : 'Henüz istek göndermedin',
                     message: widget.incoming
                         ? 'Bir scout seninle iletişime geçmek istediğinde burada onay vereceksin. Numaran onaylayana kadar gizli kalır.'
                         : 'Keşfet\'te bir oyuncuya "İletişim iste" dediğinde istekler burada listelenir.',
@@ -392,7 +442,8 @@ class _ContactRequestCard extends StatelessWidget {
     };
     final subtitle = [
       if (incoming) 'Scout',
-      if (!incoming && item.counterpartAge != null) '${item.counterpartAge} yaş',
+      if (!incoming && item.counterpartAge != null)
+        '${item.counterpartAge} yaş',
       if (item.counterpartCity != null && item.counterpartCity!.isNotEmpty)
         item.counterpartCity!,
       _ago(item.createdAt),
@@ -444,7 +495,10 @@ class _ContactRequestCard extends StatelessWidget {
               ),
               child: Text(
                 '“${item.message!.trim()}”',
-                style: ScoutiqText.body(size: 14, color: ScoutiqColors.textPrimary),
+                style: ScoutiqText.body(
+                  size: 14,
+                  color: ScoutiqColors.textPrimary,
+                ),
               ),
             ),
           ],
@@ -455,13 +509,19 @@ class _ContactRequestCard extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Row(
                   children: [
-                    const Icon(Icons.family_restroom_rounded,
-                        size: 16, color: ScoutiqColors.warning),
+                    const Icon(
+                      Icons.family_restroom_rounded,
+                      size: 16,
+                      color: ScoutiqColors.warning,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Onaylamadan önce velinle birlikte değerlendir.',
-                        style: ScoutiqText.body(size: 12.5, color: ScoutiqColors.warning),
+                        style: ScoutiqText.body(
+                          size: 12.5,
+                          color: ScoutiqColors.warning,
+                        ),
                       ),
                     ),
                   ],
@@ -488,7 +548,9 @@ class _ContactRequestCard extends StatelessWidget {
               ],
             ),
           ],
-          if (!incoming && item.isApproved && (item.phoneNumber ?? '').isNotEmpty) ...[
+          if (!incoming &&
+              item.isApproved &&
+              (item.phoneNumber ?? '').isNotEmpty) ...[
             const SizedBox(height: 14),
             ScoutiqPrimaryButton(
               height: 50,
@@ -497,7 +559,7 @@ class _ContactRequestCard extends StatelessWidget {
               onTap: () => openWhatsAppConversation(
                 phoneRaw: item.phoneNumber!,
                 prefilledMessage:
-                    'Merhaba ${item.counterpartName}, Scoutiq üzerinden yazıyorum.',
+                    'Merhaba ${item.counterpartName}, Yetenek Avcısı üzerinden yazıyorum.',
               ),
             ),
           ],
@@ -528,8 +590,11 @@ class _GuardianConsentSheetState extends State<_GuardianConsentSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(Icons.family_restroom_rounded,
-                size: 36, color: ScoutiqColors.primary),
+            const Icon(
+              Icons.family_restroom_rounded,
+              size: 36,
+              color: ScoutiqColors.primary,
+            ),
             const SizedBox(height: 12),
             Text(
               'Veli onayı',
@@ -558,7 +623,10 @@ class _GuardianConsentSheetState extends State<_GuardianConsentSheet> {
                     Expanded(
                       child: Text(
                         'Velim bu isteği gördü ve numaramın paylaşılmasını onaylıyor.',
-                        style: ScoutiqText.body(size: 14, color: ScoutiqColors.textPrimary),
+                        style: ScoutiqText.body(
+                          size: 14,
+                          color: ScoutiqColors.textPrimary,
+                        ),
                       ),
                     ),
                   ],

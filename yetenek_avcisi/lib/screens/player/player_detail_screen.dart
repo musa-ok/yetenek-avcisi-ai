@@ -610,7 +610,7 @@ class _PlayerDetailScreenState extends State<PlayerDetailScreen> {
 
       await Share.shareXFiles(
         [XFile(file.path, mimeType: 'image/png')],
-        text: '${_player.name} · Scoutiq\n$deepLink',
+        text: '${_player.name} · ${AppConstants.appName}\n$deepLink',
         sharePositionOrigin: shareOrigin,
       );
     } catch (e) {
@@ -1055,16 +1055,23 @@ class FifaCardWidget extends StatelessWidget {
                           ),
                           clipBehavior: Clip.antiAlias,
                           alignment: Alignment.center,
-                          child: photo.isNotEmpty
-                              ? Image.network(
+                          child: photo.isEmpty
+                              ? _FifaInitials(name: player.name)
+                              : demoAssetFor(photo) != null
+                              ? Image.asset(
+                                  demoAssetFor(photo)!,
+                                  width: 104,
+                                  height: 104,
+                                  fit: BoxFit.cover,
+                                )
+                              : Image.network(
                                   photo,
                                   width: 104,
                                   height: 104,
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, __, ___) =>
                                       _FifaInitials(name: player.name),
-                                )
-                              : _FifaInitials(name: player.name),
+                                ),
                         ),
                       ],
                     ),

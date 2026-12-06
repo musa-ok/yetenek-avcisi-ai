@@ -18,7 +18,9 @@ class _SavedSearchesScreenState extends State<SavedSearchesScreen> {
 
   Future<void> _reload() async {
     final next = EngagementApi.savedSearches();
-    setState(() => _future = next);
+    setState(() {
+      _future = next;
+    });
     await next;
   }
 
@@ -27,9 +29,14 @@ class _SavedSearchesScreenState extends State<SavedSearchesScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Aramayı sil'),
-        content: Text('“${item.name}” silinsin mi? Artık bildirim almayacaksın.'),
+        content: Text(
+          '“${item.name}” silinsin mi? Artık bildirim almayacaksın.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Vazgeç')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Vazgeç'),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: TextButton.styleFrom(foregroundColor: ScoutiqColors.error),
@@ -57,7 +64,8 @@ class _SavedSearchesScreenState extends State<SavedSearchesScreen> {
         child: FutureBuilder<List<SavedSearchItem>>(
           future: _future,
           builder: (context, snap) {
-            if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
+            if (snap.connectionState == ConnectionState.waiting &&
+                !snap.hasData) {
               return const Center(child: CircularProgressIndicator());
             }
             final items = snap.data ?? const [];
@@ -118,7 +126,10 @@ class _SavedSearchesScreenState extends State<SavedSearchesScreen> {
                           children: [
                             Text(item.name, style: ScoutiqText.title(size: 15)),
                             const SizedBox(height: 3),
-                            Text(item.summary, style: ScoutiqText.body(size: 12.5)),
+                            Text(
+                              item.summary,
+                              style: ScoutiqText.body(size: 12.5),
+                            ),
                           ],
                         ),
                       ),

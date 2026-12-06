@@ -1,3 +1,4 @@
+import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
@@ -16,8 +17,11 @@ import 'package:yetenek_avcisi/screens/highlight_upload_screen.dart';
 import 'package:yetenek_avcisi/core/theme/scoutiq_theme.dart';
 import 'package:yetenek_avcisi/widgets/design/scoutiq_ui.dart';
 import 'package:yetenek_avcisi/screens/contact/contact_flow.dart';
+import 'package:yetenek_avcisi/demo/demo_backend.dart';
+import 'package:http/http.dart' as http;
 import 'package:yetenek_avcisi/screens/onboarding/onboarding_screen.dart';
 import 'package:yetenek_avcisi/widgets/design/moments_list.dart';
+import 'package:yetenek_avcisi/widgets/design/profile_completion_card.dart';
 import 'package:yetenek_avcisi/screens/explore/leaderboard_screen.dart';
 import 'package:yetenek_avcisi/screens/explore/saved_searches_screen.dart';
 import 'package:yetenek_avcisi/services/engagement_api.dart';
@@ -77,7 +81,32 @@ part 'screens/profile/my_content_screens.dart';
 part 'screens/player/player_detail_screen.dart';
 part 'screens/profile/edit_profile_screen.dart';
 
-void main() async {
+void main() {
+  if (kDemoMode) {
+    // Demo sürümü: bütün HTTP istekleri gömülü örnek veriyle yanıtlanır.
+    // Flutter çizim ve dokunma olaylarını, başlatıldığı zone içinde çalıştırır;
+    // bu yüzden uygulamanın tamamı demo istemcisinin zone'unda başlatılır.
+    http.runWithClient(_startApp, DemoBackend.client);
+    return;
+  }
+  _startApp();
+}
+
+/// Gömülü Google yazı tiplerinin (OFL) lisansları, Lisanslar sayfasında görünsün.
+void _registerFontLicenses() {
+  LicenseRegistry.addLicense(() async* {
+    for (final (slug, family) in const [
+      ('inter', 'Inter'),
+      ('plusjakartasans', 'Plus Jakarta Sans'),
+      ('barlowcondensed', 'Barlow Condensed'),
+    ]) {
+      final text = await rootBundle.loadString('assets/google_fonts/OFL-$slug.txt');
+      yield LicenseEntryWithLineBreaks(['google_fonts', family], text);
+    }
+  });
+}
+
+Future<void> _startApp() async {
   WidgetsFlutterBinding.ensureInitialized();
   ErrorWidget.builder = (details) => Material(
     color: const Color(0xFF06090E),
@@ -96,6 +125,12 @@ void main() async {
     FlutterError.presentError(details);
     debugPrint('[FlutterError] ${details.exceptionAsString()}');
   };
+  _registerFontLicenses();
+  if (kDemoMode) {
+    // Yazı tipleri uygulamaya gömülü; demo hiçbir yere bağlanmasın.
+    GoogleFonts.config.allowRuntimeFetching = false;
+    await DemoBackend.load();
+  }
   runApp(const ScoutiqApp());
   unawaited(_bootstrapAppServices());
 }

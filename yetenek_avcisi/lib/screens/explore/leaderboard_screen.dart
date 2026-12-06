@@ -18,11 +18,11 @@ const _silver = Color(0xFFC9D3E3);
 const _bronze = Color(0xFFD99A6C);
 
 Color _medal(int rank) => switch (rank) {
-      1 => _gold,
-      2 => _silver,
-      3 => _bronze,
-      _ => ScoutiqColors.textMuted,
-    };
+  1 => _gold,
+  2 => _silver,
+  3 => _bronze,
+  _ => ScoutiqColors.textMuted,
+};
 
 /// Yaş grubu ve mevkiye göre en yüksek puanlı oyuncular.
 class LeaderboardScreen extends StatefulWidget {
@@ -43,12 +43,12 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
   final _shareAnchor = GlobalKey();
   bool _sharing = false;
 
-  Future<Leaderboard> _load() => EngagementApi.leaderboard(
-        ageGroup: _ageGroup,
-        position: _position,
-      );
+  Future<Leaderboard> _load() =>
+      EngagementApi.leaderboard(ageGroup: _ageGroup, position: _position);
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() {
+    _future = _load();
+  });
 
   String get _title {
     final parts = [
@@ -65,7 +65,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     try {
       await WidgetsBinding.instance.endOfFrame;
       final boundary =
-          _shareKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+          _shareKey.currentContext?.findRenderObject()
+              as RenderRepaintBoundary?;
       if (boundary == null) throw StateError('hazır değil');
       final image = await boundary.toImage(pixelRatio: 3);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -95,10 +96,14 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
       if (!mounted) return;
       await Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => PlayerDetailScreen(player: detail.player)),
+        MaterialPageRoute(
+          builder: (_) => PlayerDetailScreen(player: detail.player),
+        ),
       );
     } catch (_) {
-      messenger.showSnackBar(const SnackBar(content: Text('Profil açılamadı.')));
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Profil açılamadı.')),
+      );
     }
   }
 
@@ -141,7 +146,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
           const SizedBox(height: 8),
           _PillRow(
             options: [
-              for (final p in _positions) (value: p, label: p == 'Tum' ? 'Tüm mevkiler' : p),
+              for (final p in _positions)
+                (value: p, label: p == 'Tum' ? 'Tüm mevkiler' : p),
             ],
             selected: _position,
             onSelect: (p) {
@@ -172,7 +178,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 return const ScoutiqEmptyState(
                   icon: Icons.emoji_events_outlined,
                   title: 'Bu grupta henüz oyuncu yok',
-                  message: 'Filtreleri değiştir ya da ilk sen ol: maç özetini yükle.',
+                  message:
+                      'Filtreleri değiştir ya da ilk sen ol: maç özetini yükle.',
                 );
               }
               return RepaintBoundary(
@@ -198,7 +205,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       Center(
                         child: Text(
                           '${board.total} oyuncu arasından · ${AppConstants.appName}',
-                          style: ScoutiqText.body(size: 12, color: ScoutiqColors.textMuted),
+                          style: ScoutiqText.body(
+                            size: 12,
+                            color: ScoutiqColors.textMuted,
+                          ),
                         ),
                       ),
                     ],
@@ -257,7 +267,9 @@ class _PillRow extends StatelessWidget {
                 o.label,
                 style: ScoutiqText.label(
                   size: 13,
-                  color: on ? ScoutiqColors.primary : ScoutiqColors.textSecondary,
+                  color: on
+                      ? ScoutiqColors.primary
+                      : ScoutiqColors.textSecondary,
                   weight: on ? FontWeight.w700 : FontWeight.w600,
                 ),
               ),
@@ -285,7 +297,11 @@ class _Podium extends StatelessWidget {
     }
 
     // Klasik kürsü düzeni: 2 – 1 – 3.
-    final order = [(rank: 2, height: 96.0), (rank: 1, height: 128.0), (rank: 3, height: 76.0)];
+    final order = [
+      (rank: 2, height: 96.0),
+      (rank: 1, height: 128.0),
+      (rank: 3, height: 76.0),
+    ];
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -329,7 +345,11 @@ class _PodiumColumn extends StatelessWidget {
             if (first)
               const Padding(
                 padding: EdgeInsets.only(bottom: 4),
-                child: Icon(Icons.workspace_premium_rounded, color: _gold, size: 26),
+                child: Icon(
+                  Icons.workspace_premium_rounded,
+                  color: _gold,
+                  size: 26,
+                ),
               ),
             Container(
               padding: const EdgeInsets.all(2.5),
@@ -337,7 +357,12 @@ class _PodiumColumn extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: color, width: 2),
                 boxShadow: first
-                    ? [BoxShadow(color: _gold.withValues(alpha: 0.35), blurRadius: 22)]
+                    ? [
+                        BoxShadow(
+                          color: _gold.withValues(alpha: 0.35),
+                          blurRadius: 22,
+                        ),
+                      ]
                     : null,
               ),
               child: ScoutiqAvatar(
@@ -366,14 +391,22 @@ class _PodiumColumn extends StatelessWidget {
               height: height,
               width: double.infinity,
               decoration: BoxDecoration(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(16),
+                ),
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [color.withValues(alpha: 0.28), color.withValues(alpha: 0.04)],
+                  colors: [
+                    color.withValues(alpha: 0.28),
+                    color.withValues(alpha: 0.04),
+                  ],
                 ),
                 border: Border(
-                  top: BorderSide(color: color.withValues(alpha: 0.6), width: 1.5),
+                  top: BorderSide(
+                    color: color.withValues(alpha: 0.6),
+                    width: 1.5,
+                  ),
                 ),
               ),
               child: Column(
@@ -381,11 +414,18 @@ class _PodiumColumn extends StatelessWidget {
                 children: [
                   Text(
                     '${entry.overallRating}',
-                    style: ScoutiqText.numeric(size: first ? 38 : 30, color: ScoutiqColors.textPrimary),
+                    style: ScoutiqText.numeric(
+                      size: first ? 38 : 30,
+                      color: ScoutiqColors.textPrimary,
+                    ),
                   ),
                   Text(
                     '#${entry.rank}',
-                    style: ScoutiqText.numeric(size: 15, color: color, weight: FontWeight.w600),
+                    style: ScoutiqText.numeric(
+                      size: 15,
+                      color: color,
+                      weight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
@@ -418,10 +458,17 @@ class _LeaderRow extends StatelessWidget {
             width: 28,
             child: Text(
               '${entry.rank}',
-              style: ScoutiqText.numeric(size: 20, color: ScoutiqColors.textMuted),
+              style: ScoutiqText.numeric(
+                size: 20,
+                color: ScoutiqColors.textMuted,
+              ),
             ),
           ),
-          ScoutiqAvatar(name: entry.name, imageUrl: entry.profileImageUrl, size: 40),
+          ScoutiqAvatar(
+            name: entry.name,
+            imageUrl: entry.profileImageUrl,
+            size: 40,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -439,14 +486,21 @@ class _LeaderRow extends StatelessWidget {
                     ),
                     if (entry.isMe) ...[
                       const SizedBox(width: 6),
-                      const ScoutiqTag(label: 'Sen', color: ScoutiqColors.primary, dense: true),
+                      const ScoutiqTag(
+                        label: 'Sen',
+                        color: ScoutiqColors.primary,
+                        dense: true,
+                      ),
                     ],
                   ],
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  [entry.position, '${entry.age} yaş', if (entry.city != null) entry.city!]
-                      .join(' · '),
+                  [
+                    entry.position,
+                    '${entry.age} yaş',
+                    if (entry.city != null) entry.city!,
+                  ].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: ScoutiqText.body(size: 12),
@@ -457,7 +511,11 @@ class _LeaderRow extends StatelessWidget {
           if (entry.rising)
             const Padding(
               padding: EdgeInsets.only(right: 8),
-              child: Icon(Icons.trending_up_rounded, size: 18, color: ScoutiqColors.primary),
+              child: Icon(
+                Icons.trending_up_rounded,
+                size: 18,
+                color: ScoutiqColors.primary,
+              ),
             ),
           OvrBadge(ovr: entry.overallRating, size: 40),
         ],

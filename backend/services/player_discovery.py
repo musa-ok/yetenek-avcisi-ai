@@ -9,6 +9,7 @@ import models_multivideo
 from services.discover_visibility import is_rising_7d
 from services.access import contact_statuses_for
 from services.player_helpers import multivideo_to_public_dict
+from services.profile_completion import session_completion_percent
 
 
 def query_discoverable_players(
@@ -74,6 +75,7 @@ def discover_players_as_dicts(db: Session, viewer=None, **filters):
         prev = p.previous_overall_rating
         cur = d.get("overall_rating") or p.overall_rating or 0
         d["rising_7d"] = is_rising_7d(p)
+        d["profile_completion"] = session_completion_percent(p, getattr(p, "owner", None))
         d["ovr_delta"] = (cur - prev) if prev is not None else None
         out.append(d)
 
@@ -84,5 +86,9 @@ def discover_players_as_dicts(db: Session, viewer=None, **filters):
     if max_ovr is not None:
         out = [x for x in out if (x.get("overall_rating") or 0) <= max_ovr]
 
-    out.sort(key=lambda x: x.get("overall_rating") or 0, reverse=True)
+    # Aynı puanda profili daha dolu oyuncu önce gelir.
+    out.sort(
+        key=lambda x: (x.get("overall_rating") or 0, x.get("profile_completion") or 0),
+        reverse=True,
+    )
     return out

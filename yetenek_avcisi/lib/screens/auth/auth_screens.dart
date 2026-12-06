@@ -14,6 +14,18 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _submitting = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Yalnızca doğrulama derlemeleri: --dart-define=DEMO_AUTOLOGIN=player|scout
+    const auto = String.fromEnvironment('DEMO_AUTOLOGIN');
+    if (kDemoMode && auto.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _demoLogin(auto == 'scout' ? kDemoScoutEmail : kDemoPlayerEmail),
+      );
+    }
+  }
+
+  @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
@@ -29,6 +41,13 @@ class _LoginScreenState extends State<LoginScreen> {
       MaterialPageRoute(builder: (_) => const SessionRouter()),
       (route) => false,
     );
+  }
+
+  /// Demo sürümü: hazır hesapla tek dokunuşta giriş.
+  Future<void> _demoLogin(String email) async {
+    _emailController.text = email;
+    _passwordController.text = kDemoPassword;
+    await _submitLogin();
   }
 
   Future<void> _submitLogin() async {
@@ -286,6 +305,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 10),
                       Text(l.loginSubtitle, style: ScoutiqText.body(size: 15)),
+                      if (kDemoMode) ...[
+                        const SizedBox(height: 22),
+                        _DemoAccessCard(
+                          busy: _submitting,
+                          onPick: _demoLogin,
+                        ),
+                      ],
                       const SizedBox(height: 32),
                       AuthTextField(
                         controller: _emailController,
@@ -1294,5 +1320,73 @@ class GlowPrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ScoutiqPrimaryButton(label: label, onTap: onTap, loading: isLoading);
+  }
+}
+
+
+/// Demo sürümünde girişin üstünde: oyuncu ya da scout olarak gez.
+class _DemoAccessCard extends StatelessWidget {
+  const _DemoAccessCard({required this.busy, required this.onPick});
+
+  final bool busy;
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget option(IconData icon, String title, String subtitle, String email) {
+      return Expanded(
+        child: ScoutiqCard(
+          onTap: busy ? null : () => onPick(email),
+          radius: 18,
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: ScoutiqColors.primary, size: 22),
+              const SizedBox(height: 10),
+              Text(title, style: ScoutiqText.title(size: 15)),
+              const SizedBox(height: 2),
+              Text(subtitle, style: ScoutiqText.body(size: 12)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ScoutiqCard(
+      gradient: ScoutiqGradients.hero,
+      borderColor: ScoutiqColors.primary.withValues(alpha: 0.3),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const ScoutiqTag(
+                label: 'DEMO',
+                icon: Icons.play_circle_outline_rounded,
+                color: ScoutiqColors.primary,
+                dense: true,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Örnek verilerle gez, sunucuya bağlanmaz.',
+                  style: ScoutiqText.body(size: 12.5),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              option(Icons.sports_soccer_rounded, 'Oyuncu olarak', 'Arda Yıldız', kDemoPlayerEmail),
+              const SizedBox(width: 10),
+              option(Icons.visibility_outlined, 'Scout olarak', 'Selim Arslan', kDemoScoutEmail),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }

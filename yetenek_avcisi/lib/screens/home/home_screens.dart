@@ -757,6 +757,7 @@ class _ScoutDashboardScreenState extends State<ScoutDashboardScreen> {
       ),
     );
     _reloadPlayers();
+    profileCompletionVersion.value++;
   }
 
   HomeMergedStatsLabels _playerStatsLabels(L10n l) {
@@ -1120,6 +1121,28 @@ class _ScoutDashboardScreenState extends State<ScoutDashboardScreen> {
                           child: _AnalysisInProgressCard(
                             count: _activeAnalyses.length,
                           ),
+                        ),
+                      ),
+                    if (isPlayer)
+                      SliverToBoxAdapter(
+                        child: ProfileCompletionSection(
+                          compact: true,
+                          padding: const EdgeInsets.fromLTRB(
+                            horizontal,
+                            0,
+                            horizontal,
+                            20,
+                          ),
+                          onEditProfile: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const EditProfileScreen(),
+                              ),
+                            );
+                            _reloadPlayers();
+                          },
+                          onUploadVideo: () => _openVideoUpload(context),
                         ),
                       ),
                     // Analizi olan futbolcu önce kartını, olmayan önce yükleme çağrısını görür.
