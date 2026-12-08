@@ -35,6 +35,7 @@ class _PlayerCompareScreenState extends State<PlayerCompareScreen> {
   Set<String> _mineKeys = const {};
   bool _onlyMineA = false;
   bool _onlyMineB = false;
+  Future<void>? _candidatesFuture;
 
   @override
   void initState() {
@@ -42,7 +43,8 @@ class _PlayerCompareScreenState extends State<PlayerCompareScreen> {
     _a = widget.playerA;
     _b = widget.playerB;
     _candidatePool = List<PlayerListItem>.from(widget.allPlayers);
-    _loadOwnAnalysesForCompare();
+    _loadingCandidates = true;
+    _candidatesFuture = _loadCandidates();
     if (_a != null && _b != null) _load();
   }
 
@@ -100,12 +102,47 @@ class _PlayerCompareScreenState extends State<PlayerCompareScreen> {
   String _metaLine(PlayerListItem p) =>
       '${p.position} • AI OVR ${p.fifaCardOvr} • ${_fmtDate(p)}';
 
-  Future<void> _loadOwnAnalysesForCompare() async {
-    setState(() => _loadingCandidates = true);
+  static bool _hasPublicReport(PlayerListItem p) {
+    final r = p.aiScoutReport;
+    return r != null && r.trim().isNotEmpty && r != 'Rapor oluşturulamadı';
+  }
+
+  /// Havuzu ekran kendisi doldurur. Çağıran ekranın listesi henüz gelmemiş
+  /// olabilir (ör. sunucu uyanırken ana sayfadan hemen açılınca); yalnızca ona
+  /// güvenince seçim listesi boş kalıyordu.
+  Future<void> _loadCandidates() async {
+    final results = await Future.wait([
+      _fetchDiscoverPool(),
+      _fetchOwnAnalyses(),
+    ]);
+    if (!mounted) return;
+    final discover = results[0];
+    final mine = results[1];
+    final merged = <String, PlayerListItem>{};
+    for (final p in [..._candidatePool, ...discover, ...mine]) {
+      merged[_playerKey(p)] = p;
+    }
+    setState(() {
+      _candidatePool = merged.values.toList();
+      _mineKeys = mine.map(_playerKey).toSet();
+      _loadingCandidates = false;
+    });
+  }
+
+  Future<List<PlayerListItem>> _fetchDiscoverPool() async {
+    try {
+      final players = await BackendApi.fetchPlayers();
+      return players.where(_hasPublicReport).toList();
+    } catch (_) {
+      // Liste alınamazsa çağıranın verdiği havuzla devam edilir.
+      return const [];
+    }
+  }
+
+  Future<List<PlayerListItem>> _fetchOwnAnalyses() async {
     try {
       final mine = await MultiUploadService.listMyAnalyses();
-      if (!mounted) return;
-      final mapped = mine
+      return mine
           .where((p) => p.isComplete)
           .map(
             (p) => PlayerListItem.fromJson({
@@ -131,19 +168,9 @@ class _PlayerCompareScreenState extends State<PlayerCompareScreen> {
             }),
           )
           .toList();
-
-      final merged = <String, PlayerListItem>{};
-      for (final p in [..._candidatePool, ...mapped]) {
-        merged[_playerKey(p)] = p;
-      }
-      setState(() {
-        _candidatePool = merged.values.toList();
-        _mineKeys = mapped.map(_playerKey).toSet();
-      });
     } catch (_) {
       // Compare ekranı, "kendi analizlerini ekleyemedik" hatasıyla bloklanmasın.
-    } finally {
-      if (mounted) setState(() => _loadingCandidates = false);
+      return const [];
     }
   }
 
@@ -194,6 +221,10 @@ class _PlayerCompareScreenState extends State<PlayerCompareScreen> {
       skills.values.any((v) => v != null && v > 0);
 
   Future<void> _pickFor({required bool sideA}) async {
+    if (_candidatePool.isEmpty && _candidatesFuture != null) {
+      await _candidatesFuture;
+      if (!mounted) return;
+    }
     final anchor = sideA ? _b : _a;
     bool modalOnlyMine = sideA ? _onlyMineA : _onlyMineB;
     final positions = [
@@ -315,11 +346,15 @@ class _PlayerCompareScreenState extends State<PlayerCompareScreen> {
                     const SizedBox(height: 10),
                     Flexible(
                       child: filtered.isEmpty
-                          ? const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 24),
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 24),
                               child: Text(
-                                'Sonuç bulunamadı',
-                                style: TextStyle(color: Colors.white54),
+                                _candidatePool.isEmpty
+                                    ? 'Karşılaştırılacak oyuncu bulunamadı. '
+                                        'Bağlantını kontrol edip ekranı yeniden aç.'
+                                    : 'Sonuç bulunamadı',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: Colors.white54),
                               ),
                             )
                           : ListView.builder(
